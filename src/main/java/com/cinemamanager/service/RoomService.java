@@ -15,10 +15,16 @@ public class RoomService {
         this.rooms = rooms;
     }
 
-    public Room add(Room room) {
+    public synchronized Room add(Room room) {
         if (room == null) throw new IllegalArgumentException("La salle est obligatoire.");
         if (rooms.existsById(room.getId())) throw new IllegalArgumentException("Une salle utilise déjà cet identifiant.");
         return rooms.save(room);
+    }
+
+    /** Creates a room and assigns the next available in-memory identifier. */
+    public synchronized Room create(String name, int numberOfRows, int seatsPerRow) {
+        long nextId = rooms.findAll().stream().mapToLong(Room::getId).max().orElse(0L) + 1;
+        return add(new Room(nextId, name, numberOfRows, seatsPerRow));
     }
 
     public List<Room> findAll() { return rooms.findAll(); }

@@ -12,6 +12,7 @@ import com.cinemamanager.repository.SessionRepository;
 
 import java.util.List;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 /** Règles métier de programmation et de consultation des séances. */
 public class SessionService {
@@ -65,6 +66,24 @@ public class SessionService {
     }
 
     public List<Session> findAll() { return sessions.findAll(); }
+
+    public List<Session> findByMovieId(Long movieId) {
+        return sessions.findAll().stream()
+                .filter(session -> session.getMovie().getId().equals(movieId))
+                .toList();
+    }
+
+    public List<Session> findByRoomId(Long roomId) {
+        return sessions.findAll().stream()
+                .filter(session -> session.getRoom().getId().equals(roomId))
+                .toList();
+    }
+
+    public List<Session> findByDate(LocalDate date) {
+        return sessions.findAll().stream()
+                .filter(session -> session.getDateTime().toLocalDate().equals(date))
+                .toList();
+    }
 
     public Session findById(Long id) {
         return sessions.findById(id).orElseThrow(() -> new EntityNotFoundException("Séance introuvable : " + id));
