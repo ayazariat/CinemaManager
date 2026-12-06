@@ -3,44 +3,48 @@ package com.cinemamanager.service;
 import com.cinemamanager.exception.EntityNotFoundException;
 import com.cinemamanager.model.Room;
 import com.cinemamanager.repository.RoomRepository;
-
+import com.cinemamanager.repository.SessionRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
-/** Logique métier de gestion des salles. */
+@Service
+@Transactional
 public class RoomService {
     private final RoomRepository rooms;
-
-    public RoomService(RoomRepository rooms) {
-        if (rooms == null) throw new IllegalArgumentException("Le repository des salles est obligatoire.");
-        this.rooms = rooms;
+    private final SessionRepository sessions;
+    public RoomService(RoomRepository rooms, SessionRepository sessions) {
+        this.rooms = rooms; this.sessions = sessions;
     }
-
-    public synchronized Room add(Room room) {
+    public Room add(Room room) {
         if (room == null) throw new IllegalArgumentException("La salle est obligatoire.");
-        if (rooms.existsById(room.getId())) throw new IllegalArgumentException("Une salle utilise déjà cet identifiant.");
+        if (room.getId() != null && rooms.existsById(room.getId())) throw new IllegalArgumentException("Une salle utilise déjà cet identifiant.");
+        ensureNameAvailable(room.getName(), null);
         return rooms.save(room);
     }
-
-    /** Creates a room and assigns the next available in-memory identifier. */
-    public synchronized Room create(String name, int numberOfRows, int seatsPerRow) {
-        long nextId = rooms.findAll().stream().mapToLong(Room::getId).max().orElse(0L) + 1;
-        return add(new Room(nextId, name, numberOfRows, seatsPerRow));
+    public Room create(String name, int numberOfRows, int seatsPerRow) {
+        return add(new Room(null, name, numberOfRows, seatsPerRow));
     }
-
+    @Transactional(readOnly = true)
     public List<Room> findAll() { return rooms.findAll(); }
-
-    public Room findById(Long id) {
-        return rooms.findById(id).orElseThrow(() -> new EntityNotFoundException("Salle introuvable : " + id));
-    }
-
+    @Transactional(readOnly = true)
+    public Room findById(Long id) { return rooms.findById(id).orElseThrow(() -> new EntityNotFoundException("Salle introuvable : " + id)); }
     public Room update(Room room) {
         if (room == null) throw new IllegalArgumentException("La salle est obligatoire.");
-        findById(room.getId());
-        return rooms.save(room);
+        Room stored = findById(room.getId());
+        ensureNameAvailable(room.getName(), room.getId());
+        stored.setName(room.getName());
+        stored.setDimensions(room.getNumberOfRows(), room.getSeatsPerRow());
+        return rooms.save(stored);
     }
-
+    private void ensureNameAvailable(String name, Long exceptId) {
+        boolean duplicate = exceptId == null ? rooms.existsByNameIgnoreCase(name)
+                : rooms.existsByNameIgnoreCaseAndIdNot(name, exceptId);
+        if (duplicate) throw new IllegalArgumentException(name + " est déjà utilisée.");
+    }
     public void delete(Long id) {
-        findById(id);
-        rooms.deleteById(id);
+        Room room = findById(id);
+        if (sessions.existsByRoom_Id(id)) throw new IllegalArgumentException("Impossible de supprimer cette salle : elle est associée à une ou plusieurs séances.");
+        rooms.delete(room);
     }
 }

@@ -5,12 +5,12 @@ import com.cinemamanager.exception.ScheduleConflictException;
 import com.cinemamanager.model.Movie;
 import com.cinemamanager.model.Room;
 import com.cinemamanager.model.Session;
-import com.cinemamanager.repository.MovieRepository;
-import com.cinemamanager.repository.RoomRepository;
-import com.cinemamanager.repository.SessionRepository;
 import com.cinemamanager.service.MovieService;
 import com.cinemamanager.service.RoomService;
 import com.cinemamanager.service.SessionService;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -24,20 +24,18 @@ public final class Main {
     private final MovieService movieService;
     private final RoomService roomService;
     private final SessionService sessionService;
-    private long nextMovieId = 1;
-    private long nextRoomId = 1;
-
-    private Main() {
-        MovieRepository movieRepository = new MovieRepository();
-        RoomRepository roomRepository = new RoomRepository();
-        SessionRepository sessionRepository = new SessionRepository();
-        movieService = new MovieService(movieRepository);
-        roomService = new RoomService(roomRepository);
-        sessionService = new SessionService(movieRepository, roomRepository, sessionRepository);
+    private Main(MovieService movieService, RoomService roomService, SessionService sessionService) {
+        this.movieService = movieService;
+        this.roomService = roomService;
+        this.sessionService = sessionService;
     }
 
     public static void main(String[] args) {
-        new Main().run();
+        try (ConfigurableApplicationContext context = new SpringApplicationBuilder(ApiApplication.class)
+                .web(WebApplicationType.NONE).run(args)) {
+            new Main(context.getBean(MovieService.class), context.getBean(RoomService.class),
+                    context.getBean(SessionService.class)).run();
+        }
     }
 
     private void run() {
@@ -86,13 +84,11 @@ public final class Main {
     }
 
     private void addMovie() {
-        Movie movie = readMovie(nextMovieId);
-        movieService.add(movie);
-        nextMovieId++;
+        Movie movie = movieService.add(readMovie(null));
         System.out.println("Film ajouté avec l'identifiant " + movie.getId() + ".");
     }
 
-    private Movie readMovie(long id) {
+    private Movie readMovie(Long id) {
         String title = readText("Titre : ");
         String director = readText("Réalisateur : ");
         int duration = readPositiveInt("Durée en minutes : ");
@@ -155,21 +151,14 @@ public final class Main {
     }
 
     private void addRoom() {
-        Room room = readRoom(nextRoomId);
-        roomService.add(room);
-        nextRoomId++;
+        Room room = roomService.add(readRoom(null));
         System.out.println("Salle ajoutée avec l'identifiant " + room.getId() + ".");
     }
 
-    private Room readRoom(long id) {
+    private Room readRoom(Long id) {
         String name = readText("Nom de la salle : ");
         int rows = readPositiveInt("Nombre de rangées : ");
         int seats = readPositiveInt("Sièges par rangée : ");
-        while ((long) rows * seats > Integer.MAX_VALUE) {
-            System.out.println("La capacité calculée dépasse la limite autorisée.");
-            rows = readPositiveInt("Nombre de rangées : ");
-            seats = readPositiveInt("Sièges par rangée : ");
-        }
         return new Room(id, name, rows, seats);
     }
 

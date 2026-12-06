@@ -1,0 +1,9 @@
+{
+  "ENFANT": 4.00,
+  "ETUDIANT": 6.00,
+  "ADULTE": 9.00,
+  "SENIOR": 7.00,
+  "SURCHARGE_3D": 2.00,
+  "SURCHARGE_VIP": 3.00,
+  "SURCHARGE_WEEKEND": 1.00
+}

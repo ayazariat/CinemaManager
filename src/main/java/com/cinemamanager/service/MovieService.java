@@ -3,55 +3,45 @@ package com.cinemamanager.service;
 import com.cinemamanager.exception.EntityNotFoundException;
 import com.cinemamanager.model.Movie;
 import com.cinemamanager.repository.MovieRepository;
-
-import java.util.List;
-import java.util.Locale;
+import com.cinemamanager.repository.SessionRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
+import java.util.List;
+import java.time.LocalDateTime;
 
-/** Logique métier de gestion du catalogue de films. */
+@Service
+@Transactional
 public class MovieService {
     private final MovieRepository movies;
-
-    public MovieService(MovieRepository movies) {
-        if (movies == null) throw new IllegalArgumentException("Le repository des films est obligatoire.");
-        this.movies = movies;
+    private final SessionRepository sessions;
+    public MovieService(MovieRepository movies, SessionRepository sessions) {
+        this.movies = movies; this.sessions = sessions;
     }
-
-    public synchronized Movie add(Movie movie) {
+    public Movie add(Movie movie) {
         if (movie == null) throw new IllegalArgumentException("Le film est obligatoire.");
-        if (movies.existsById(movie.getId())) throw new IllegalArgumentException("Un film utilise déjà cet identifiant.");
+        if (movie.getId() != null && movies.existsById(movie.getId())) throw new IllegalArgumentException("Un film utilise déjà cet identifiant.");
         return movies.save(movie);
     }
-
-    /** Creates a movie and assigns the next available in-memory identifier. */
-    public synchronized Movie create(String title, String director, int duration, String genre,
-                                     String ageRating, LocalDate releaseDate) {
-        long nextId = movies.findAll().stream().mapToLong(Movie::getId).max().orElse(0L) + 1;
-        return add(new Movie(nextId, title, director, duration, genre, ageRating, releaseDate));
+    public Movie create(String title, String director, int duration, String genre, String ageRating, LocalDate releaseDate) {
+        return movies.save(new Movie(null, title, director, duration, genre, ageRating, releaseDate));
     }
-
+    @Transactional(readOnly = true)
     public List<Movie> findAll() { return movies.findAll(); }
-
-    public Movie findById(Long id) {
-        return movies.findById(id).orElseThrow(() -> new EntityNotFoundException("Film introuvable : " + id));
-    }
-
-    public List<Movie> searchByTitle(String query) {
-        if (query == null || query.isBlank()) return findAll();
-        String normalized = query.trim().toLowerCase(Locale.ROOT);
-        return movies.findAll().stream()
-                .filter(movie -> movie.getTitle().toLowerCase(Locale.ROOT).contains(normalized))
-                .toList();
-    }
-
+    @Transactional(readOnly = true)
+    public Movie findById(Long id) { return movies.findById(id).orElseThrow(() -> new EntityNotFoundException("Film introuvable : " + id)); }
+    @Transactional(readOnly = true)
+    public List<Movie> searchByTitle(String query) { return query == null || query.isBlank() ? findAll() : movies.findByTitleContainingIgnoreCase(query.trim()); }
     public Movie update(Movie movie) {
         if (movie == null) throw new IllegalArgumentException("Le film est obligatoire.");
-        findById(movie.getId());
-        return movies.save(movie);
+        Movie stored = findById(movie.getId());
+        stored.setTitle(movie.getTitle()); stored.setDirector(movie.getDirector()); stored.setDuration(movie.getDuration());
+        stored.setGenre(movie.getGenre()); stored.setAgeRating(movie.getAgeRating()); stored.setReleaseDate(movie.getReleaseDate());
+        return movies.save(stored);
     }
-
     public void delete(Long id) {
-        findById(id);
-        movies.deleteById(id);
+        Movie movie = findById(id);
+        if (sessions.existsByMovie_IdAndDateTimeAfter(id, LocalDateTime.now())) throw new IllegalArgumentException("Suppression interdite : ce film possède une séance future.");
+        movies.delete(movie);
     }
 }

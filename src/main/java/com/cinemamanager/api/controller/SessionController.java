@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -36,27 +37,28 @@ public class SessionController {
 
     @GetMapping
     public List<SessionResponse> getSessions(
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+            @RequestParam(name = "date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         List<Session> result = date == null ? sessions.findAll() : sessions.findByDate(date);
         return result.stream().map(this::response).toList();
     }
 
     @GetMapping("/{id}")
-    public SessionResponse getSession(@PathVariable Long id) { return response(sessions.findById(id)); }
+    public SessionResponse getSession(@PathVariable("id") Long id) { return response(sessions.findById(id)); }
 
     @GetMapping("/by-movie/{movieId}")
-    public List<SessionResponse> getSessionsByMovie(@PathVariable Long movieId) {
+    public List<SessionResponse> getSessionsByMovie(@PathVariable("movieId") Long movieId) {
         movies.findById(movieId);
         return sessions.findByMovieId(movieId).stream().map(this::response).toList();
     }
 
     @GetMapping("/by-room/{roomId}")
-    public List<SessionResponse> getSessionsByRoom(@PathVariable Long roomId) {
+    public List<SessionResponse> getSessionsByRoom(@PathVariable("roomId") Long roomId) {
         rooms.findById(roomId);
         return sessions.findByRoomId(roomId).stream().map(this::response).toList();
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     public SessionResponse createSession(@Valid @RequestBody SessionRequest request) {
         Session session = sessions.schedule(request.format(), movies.findById(request.movieId()),
@@ -65,10 +67,12 @@ public class SessionController {
     }
 
     private SessionResponse response(Session session) {
-        String format = session.getFormat().name().equals("THREE_D") ? "3D" : session.getFormat().name();
+        String format = session.getFormat() == com.cinemamanager.model.FormatSeance.FORMAT_3D
+                ? "3D" : session.getFormat().name();
         return new SessionResponse(session.getId(),
                 new SessionResponse.MovieSummary(session.getMovie().getId(), session.getMovie().getTitle(),
-                        session.getMovie().getDuration(), session.getMovie().getGenre(), session.getMovie().getAgeRating()),
+                        session.getMovie().getDuration(), session.getMovie().getGenre(), session.getMovie().getAgeRating(),
+                        session.getMovie().getReleaseDate()),
                 new SessionResponse.RoomSummary(session.getRoom().getId(), session.getRoom().getName(),
                         session.getRoom().getCapacity()),
                 session.getDateTime(), format, session.getEndDateTime());

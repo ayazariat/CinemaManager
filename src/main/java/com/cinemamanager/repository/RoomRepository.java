@@ -1,36 +1,23 @@
 package com.cinemamanager.repository;
 
 import com.cinemamanager.model.Room;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
-/** Stockage en mémoire des salles, indexé par identifiant. */
-public class RoomRepository {
-    private final Map<Long, Room> rooms = new LinkedHashMap<>();
-
-    public Room save(Room room) {
-        if (room == null) throw new IllegalArgumentException("La salle est obligatoire.");
-        rooms.put(room.getId(), room);
-        return room;
-    }
-
-    public Optional<Room> findById(Long id) {
-        return Optional.ofNullable(rooms.get(id));
-    }
-
-    public List<Room> findAll() {
-        return List.copyOf(new ArrayList<>(rooms.values()));
-    }
-
-    public boolean deleteById(Long id) {
-        return rooms.remove(id) != null;
-    }
-
-    public boolean existsById(Long id) {
-        return rooms.containsKey(id);
-    }
+public interface RoomRepository extends JpaRepository<Room, Long> {
+    @Override @EntityGraph(attributePaths = "seats")
+    java.util.List<Room> findAll();
+    @Override @EntityGraph(attributePaths = "seats")
+    java.util.Optional<Room> findById(Long id);
+    boolean existsByNameIgnoreCase(String name);
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = "seats")
+    @Query("select r from Room r where r.id = :id")
+    Optional<Room> findForUpdateById(@Param("id") Long id);
 }

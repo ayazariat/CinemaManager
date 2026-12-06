@@ -3,14 +3,18 @@ package com.cinemamanager.api.controller;
 import com.cinemamanager.api.dto.ApiError;
 import com.cinemamanager.exception.EntityNotFoundException;
 import com.cinemamanager.exception.ScheduleConflictException;
+import com.cinemamanager.exception.ReservationStateException;
+import com.cinemamanager.exception.PaiementRefuseException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.security.authentication.BadCredentialsException;
 
 import java.time.Instant;
 import java.util.stream.Collectors;
@@ -25,6 +29,21 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ScheduleConflictException.class)
     public ResponseEntity<ApiError> conflict(ScheduleConflictException exception, HttpServletRequest request) {
         return error(HttpStatus.CONFLICT, exception.getMessage(), request);
+    }
+
+    @ExceptionHandler({ReservationStateException.class, PaiementRefuseException.class})
+    public ResponseEntity<ApiError> reservationConflict(RuntimeException exception, HttpServletRequest request) {
+        return error(HttpStatus.CONFLICT, exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ApiError> unauthorized(BadCredentialsException exception, HttpServletRequest request) {
+        return error(HttpStatus.UNAUTHORIZED, "Adresse e-mail ou mot de passe incorrect.", request);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> dataConflict(DataIntegrityViolationException exception, HttpServletRequest request) {
+        return error(HttpStatus.CONFLICT, "Conflit de données : la ressource a été modifiée ou réservée simultanément.", request);
     }
 
     @ExceptionHandler({IllegalArgumentException.class, ConstraintViolationException.class})
