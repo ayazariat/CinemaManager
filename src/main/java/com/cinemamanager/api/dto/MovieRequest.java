@@ -13,4 +13,7 @@ public record MovieRequest(
         @Positive int duration,
         @NotBlank @Size(max = 60) String genre,
         @NotBlank @Size(max = 40) String ageRating,
-        @NotNull LocalDate releaseDate) { }
+        @NotNull LocalDate releaseDate,
+        @Size(max = 2000) String description,
+        @Size(max = 500) String posterUrl,
+        @Size(max = 500) String trailerUrl) { }

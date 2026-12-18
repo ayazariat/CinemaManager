@@ -22,6 +22,9 @@ public class Movie {
     @Column(nullable = false, length = 60) private String genre;
     @Column(nullable = false, length = 40) private String ageRating;
     @Column(nullable = false) private LocalDate releaseDate;
+    @Column(length = 2000) private String description;
+    @Column(name = "poster_url", length = 500) private String posterUrl;
+    @Column(name = "trailer_url", length = 500) private String trailerUrl;
     @OneToMany(mappedBy = "movie") private List<Session> sessions = new ArrayList<>();
 
     protected Movie() { }
@@ -43,9 +46,27 @@ public class Movie {
     public void setAgeRating(String ageRating) { this.ageRating = requireText(ageRating, "La classification d'âge est obligatoire."); }
     public LocalDate getReleaseDate() { return releaseDate; }
     public void setReleaseDate(LocalDate releaseDate) { if (releaseDate == null) throw new IllegalArgumentException("La date de sortie est obligatoire."); this.releaseDate = releaseDate; }
+    public String getDescription() { return description == null ? "" : description; }
+    public void setDescription(String description) {
+        if (description == null || description.isBlank()) { this.description = null; return; }
+        String value = description.trim();
+        if (value.length() > 2000) throw new IllegalArgumentException("La description ne peut pas dépasser 2000 caractères.");
+        this.description = value;
+    }
+    public String getPosterUrl() { return posterUrl; }
+    public void setPosterUrl(String posterUrl) { this.posterUrl = mediaUrl(posterUrl, "L'adresse de l'affiche"); }
+    public String getTrailerUrl() { return trailerUrl; }
+    public void setTrailerUrl(String trailerUrl) { this.trailerUrl = mediaUrl(trailerUrl, "L'adresse de la bande-annonce"); }
     public List<Session> getSessions() { return sessions; }
     private static String requireText(String value, String message) {
         if (value == null || value.isBlank()) throw new IllegalArgumentException(message);
         return value.trim();
+    }
+    private static String mediaUrl(String value, String label) {
+        if (value == null || value.isBlank()) return null;
+        String url = value.trim();
+        if (url.length() > 500 || !url.matches("(?i)https://.+"))
+            throw new IllegalArgumentException(label + " doit être une adresse https de 500 caractères maximum.");
+        return url;
     }
 }

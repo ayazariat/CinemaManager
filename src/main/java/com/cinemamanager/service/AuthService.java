@@ -8,6 +8,7 @@ import com.cinemamanager.model.UserAccount;
 import com.cinemamanager.repository.UserAccountRepository;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -52,6 +53,8 @@ public class AuthService {
     public AuthResponse login(LoginRequest request) {
         try {
             authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(request.email().trim(), request.password()));
+        } catch (DisabledException exception) {
+            throw new IllegalArgumentException("Ce compte est désactivé. Contactez un administrateur.");
         } catch (AuthenticationException exception) {
             throw new BadCredentialsException("Adresse e-mail ou mot de passe incorrect.");
         }

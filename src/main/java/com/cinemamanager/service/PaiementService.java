@@ -22,12 +22,14 @@ public class PaiementService {
         this.clock = clock;
     }
 
-    public Paiement payer(Reservation reservation) {
+    public Paiement payer(Reservation reservation) { return payer(reservation, true); }
+
+    public Paiement payer(Reservation reservation, boolean accepterSimulation) {
         Paiement paiement = paiements.findByReservation_Id(reservation.getId())
                 .orElseGet(() -> new Paiement(reservation, reservation.getMontantTotal()));
         if (paiement.getStatut() == StatutPaiement.PAYE || paiement.getStatut() == StatutPaiement.REMBOURSE)
             throw new PaiementRefuseException("Cette réservation possède déjà un paiement traité.");
-        if (!processor.encaisser(reservation.getMontantTotal())) {
+        if (!accepterSimulation || !processor.encaisser(reservation.getMontantTotal())) {
             paiement.refuser();
             paiements.saveAndFlush(paiement);
             throw new PaiementRefuseException("Le paiement simulé a été refusé. La réservation reste en attente.");

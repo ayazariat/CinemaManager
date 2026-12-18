@@ -7,7 +7,9 @@ import com.cinemamanager.model.FormatSeance;
 import com.cinemamanager.model.Movie;
 import com.cinemamanager.model.Room;
 import com.cinemamanager.model.Session;
+import com.cinemamanager.model.StatutReservation;
 import com.cinemamanager.repository.MovieRepository;
+import com.cinemamanager.repository.ReservationRepository;
 import com.cinemamanager.repository.RoomRepository;
 import com.cinemamanager.repository.SessionRepository;
 import org.springframework.stereotype.Service;
@@ -25,10 +27,12 @@ public class SessionService {
     private final MovieRepository movies;
     private final RoomRepository rooms;
     private final SessionRepository sessions;
+    private final ReservationRepository reservations;
     private final Map<FormatSeance, SessionFactory> factories;
 
-    public SessionService(MovieRepository movies, RoomRepository rooms, SessionRepository sessions, List<SessionFactory> factories) {
-        this.movies = movies; this.rooms = rooms; this.sessions = sessions;
+    public SessionService(MovieRepository movies, RoomRepository rooms, SessionRepository sessions,
+                          ReservationRepository reservations, List<SessionFactory> factories) {
+        this.movies = movies; this.rooms = rooms; this.sessions = sessions; this.reservations = reservations;
         this.factories = factories.stream().collect(Collectors.toUnmodifiableMap(SessionFactory::getFormat, Function.identity()));
     }
 
@@ -79,4 +83,11 @@ public class SessionService {
     }
     @Transactional(readOnly = true)
     public Session findById(Long id) { return sessions.findById(id).orElseThrow(() -> new EntityNotFoundException("Séance introuvable : " + id)); }
+
+    public void delete(Long id) {
+        Session session = findById(id);
+        if (reservations.existsBySession_IdAndStatutIn(id, List.of(StatutReservation.EN_ATTENTE, StatutReservation.CONFIRMEE)))
+            throw new IllegalArgumentException("Suppression interdite : cette séance possède des réservations actives.");
+        sessions.delete(session);
+    }
 }

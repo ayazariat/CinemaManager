@@ -11,4 +11,5 @@ public record ReservationResponse(Long id, Long sessionId, String film, LocalDat
                                    String client, String email, int age, CategorieClient categorie,
                                    StatutReservation statut, StatutPaiement statutPaiement,
                                    BigDecimal montantTotal, String devise, LocalDateTime creeLe,
-                                   LocalDateTime expireLe, List<SiegeTarifeResponse> sieges) { }
+                                   LocalDateTime expireLe, List<SiegeTarifeResponse> sieges,
+                                   String salle, String format) { }

@@ -1,3 +1,3 @@
 package com.cinemamanager.model;
 
-public enum AccountRole { CLIENT, ADMIN }
+public enum AccountRole { CLIENT, EMPLOYEE, ADMIN }

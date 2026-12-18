@@ -2,8 +2,8 @@ package com.cinemamanager.api.controller;
 
 import com.cinemamanager.api.dto.*;
 import com.cinemamanager.model.Paiement;
-import com.cinemamanager.model.Reservation;
 import com.cinemamanager.service.PaiementService;
+import com.cinemamanager.service.ReservationFacade;
 import com.cinemamanager.service.ReservationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -20,11 +20,19 @@ import org.springframework.security.oauth2.jwt.Jwt;
 public class ReservationController {
     private final ReservationService reservations;
     private final PaiementService paiements;
-    public ReservationController(ReservationService reservations, PaiementService paiements) {
+    private final ReservationFacade facade;
+    public ReservationController(ReservationService reservations, PaiementService paiements, ReservationFacade facade) {
         this.reservations = reservations;
         this.paiements = paiements;
+        this.facade = facade;
     }
 
+    /**
+     * POST /api/reservations — création seule (verrou 5 min, tarification
+     * serveur). Le paiement est confirmé séparément via
+     * POST /reservations/{id}/paiement, qui délègue à la
+     * {@link ReservationFacade} (pattern Facade).
+     */
     @PostMapping("/reservations")
     @ResponseStatus(HttpStatus.CREATED)
     public ReservationResponse creer(@Valid @RequestBody CreationReservationRequest request, Authentication authentication) {
@@ -39,24 +47,32 @@ public class ReservationController {
     }
 
     @GetMapping("/reservations/{id}")
-    public ReservationResponse trouver(@PathVariable Long id, Authentication authentication) {
+    public ReservationResponse trouver(@PathVariable("id") Long id, Authentication authentication) {
         verifyOwner(id, authentication); return reservations.trouver(id);
     }
 
     @GetMapping("/reservations/{id}/historique")
-    public List<ReservationHistoriqueResponse> historique(@PathVariable Long id, Authentication authentication) {
+    public List<ReservationHistoriqueResponse> historique(@PathVariable("id") Long id, Authentication authentication) {
         verifyOwner(id, authentication); return reservations.historique(id);
     }
 
+    /**
+     * POST /api/reservations/{id}/paiement — confirmation déléguée à la
+     * {@link ReservationFacade} (réservation déjà existante, éventuellement
+     * retentée après un refus initial du simulateur).
+     */
     @PostMapping("/reservations/{id}/paiement")
-    public PaiementResponse payer(@PathVariable Long id, @Valid @RequestBody(required = false) ActionReservationRequest request, Authentication authentication) {
+    public PaiementResponse payer(@PathVariable("id") Long id, @Valid @RequestBody(required = false) ActionReservationRequest request, Authentication authentication) {
         verifyOwner(id, authentication);
-        ReservationResponse reservation = reservations.payer(id, actor(authentication, request));
-        return paiementResponse(paiements.trouver(id), reservation.statut());
+        boolean accepter = request == null || request.simulerAcceptation() == null || request.simulerAcceptation();
+        ReservationFacade.BilletResponse billet = facade.confirmerPaiement(id, actor(authentication, request), accepter);
+        return new PaiementResponse(billet.paiement().id(), billet.reservation().id(), billet.paiement().montant(),
+                billet.paiement().devise(), billet.paiement().statut(), billet.reservation().statut(),
+                billet.paiement().payeLe(), billet.paiement().rembourseLe(), billet.paiement().reference());
     }
 
     @GetMapping("/reservations/{id}/paiement")
-    public PaiementResponse resultatPaiement(@PathVariable Long id, Authentication authentication) {
+    public PaiementResponse resultatPaiement(@PathVariable("id") Long id, Authentication authentication) {
         verifyOwner(id, authentication);
         Paiement payment = paiements.trouver(id);
         ReservationResponse reservation = reservations.trouver(id);
@@ -64,37 +80,47 @@ public class ReservationController {
     }
 
     @PostMapping("/reservations/{id}/annulation")
-    public ReservationResponse annuler(@PathVariable Long id, @Valid @RequestBody(required = false) ActionReservationRequest request, Authentication authentication) {
+    public ReservationResponse annuler(@PathVariable("id") Long id, @Valid @RequestBody(required = false) ActionReservationRequest request, Authentication authentication) {
         verifyOwner(id, authentication);
         return reservations.annuler(id, actor(authentication, request));
     }
 
     @PostMapping("/reservations/{id}/remboursement")
-    public ReservationResponse rembourser(@PathVariable Long id, @Valid @RequestBody(required = false) ActionReservationRequest request, Authentication authentication) {
+    public ReservationResponse rembourser(@PathVariable("id") Long id, @Valid @RequestBody(required = false) ActionReservationRequest request, Authentication authentication) {
         verifyOwner(id, authentication);
         return reservations.rembourser(id, actor(authentication, request));
     }
 
     @GetMapping("/sessions/{sessionId}/sieges/disponibles")
-    public List<SiegeDisponibleResponse> siegesDisponibles(@PathVariable Long sessionId) { return reservations.siegesDisponibles(sessionId); }
+    public List<SiegeDisponibleResponse> siegesDisponibles(@PathVariable("sessionId") Long sessionId) { return reservations.siegesDisponibles(sessionId); }
 
     @GetMapping("/sessions/{sessionId}/reservations")
     @PreAuthorize("hasRole('ADMIN')")
-    public List<ReservationResponse> reservationsDeSeance(@PathVariable Long sessionId) { return reservations.parSession(sessionId); }
+    public List<ReservationResponse> reservationsDeSeance(@PathVariable("sessionId") Long sessionId) { return reservations.parSession(sessionId); }
+
+    @GetMapping("/mes-reservations")
+    public List<ReservationResponse> mesReservations(Authentication authentication) {
+        if (!isAuthenticated(authentication)) throw new com.cinemamanager.exception.EntityNotFoundException("Authentification requise.");
+        return reservations.parClient(authentication.getName());
+    }
 
     @GetMapping("/admin/reservations")
-    @PreAuthorize("hasRole('ADMIN')")
-    public List<ReservationResponse> toutesReservations(@RequestParam(required = false) String recherche,
-            @RequestParam(required = false) String statut,
-            @RequestParam(required = false) java.time.LocalDate debut,
-            @RequestParam(required = false) java.time.LocalDate fin) {
+    @PreAuthorize("hasAnyRole('ADMIN','EMPLOYEE')")
+    public List<ReservationResponse> toutesReservations(@RequestParam(name = "recherche", required = false) String recherche,
+            @RequestParam(name = "statut", required = false) String statut,
+            @RequestParam(name = "debut", required = false) java.time.LocalDate debut,
+            @RequestParam(name = "fin", required = false) java.time.LocalDate fin,
+            @RequestParam(name = "filmId", required = false) Long filmId,
+            @RequestParam(name = "sessionId", required = false) Long sessionId) {
         return reservations.toutesReservations(recherche, statut,
-                debut == null ? null : debut.atStartOfDay(), fin == null ? null : fin.plusDays(1).atStartOfDay().minusNanos(1));
+                debut == null ? null : debut.atStartOfDay(), fin == null ? null : fin.plusDays(1).atStartOfDay().minusNanos(1),
+                filmId, sessionId);
     }
 
     private void verifyOwner(Long id, Authentication authentication) {
         if (authentication == null || authentication instanceof AnonymousAuthenticationToken) return;
-        reservations.verifierAccesReservation(id, authentication.getName(), isRole(authentication, "ADMIN"));
+        boolean staff = isRole(authentication, "ADMIN") || isRole(authentication, "EMPLOYEE");
+        reservations.verifierAccesReservation(id, authentication.getName(), staff);
     }
 
     private static boolean isRole(Authentication authentication, String role) {

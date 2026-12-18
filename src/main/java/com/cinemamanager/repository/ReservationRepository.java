@@ -32,4 +32,10 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     @Query("select r.id from Reservation r where r.statut = :statut and r.expireLe <= :now")
     List<Long> findExpiredIds(@Param("statut") StatutReservation statut, @Param("now") LocalDateTime now);
+
+    long countByStatut(StatutReservation statut);
+    boolean existsBySession_IdAndStatutIn(Long sessionId, java.util.Collection<StatutReservation> statuts);
+
+    @Query("select count(r) from Reservation r where lower(r.client.email) = lower(:email)")
+    long countByClientEmail(@Param("email") String email);
 }

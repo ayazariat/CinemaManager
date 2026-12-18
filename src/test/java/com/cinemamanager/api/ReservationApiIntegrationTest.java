@@ -47,7 +47,7 @@ class ReservationApiIntegrationTest {
         assertTrue(grid.getBody().contains("SURCHARGE_3D"));
 
         ResponseEntity<String> available = http.getForEntity("/api/sessions/{id}/sieges/disponibles", String.class, session.getId());
-        assertEquals(HttpStatus.OK, available.getStatusCode());
+        assertEquals(HttpStatus.OK, available.getStatusCode(), available.getBody());
         assertTrue(available.getBody().contains("\"disponible\":true"));
 
         ResponseEntity<String> created = http.postForEntity("/api/reservations", Map.of(
@@ -56,7 +56,7 @@ class ReservationApiIntegrationTest {
         assertEquals(HttpStatus.CREATED, created.getStatusCode(), created.getBody());
         JsonNode reservation = mapper.readTree(created.getBody());
         long reservationId = reservation.get("id").asLong();
-        assertEquals("EN_ATTENTE", reservation.get("statut").asText());
+        assertEquals("CONFIRMEE", reservation.get("statut").asText());
         assertEquals(0, reservation.get("montantTotal").decimalValue().compareTo(new java.math.BigDecimal("15.00")));
         assertNotNull(reservation.get("expireLe"));
 

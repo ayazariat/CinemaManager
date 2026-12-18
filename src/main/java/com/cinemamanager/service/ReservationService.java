@@ -54,7 +54,10 @@ public class ReservationService {
     }
 
     @Transactional(noRollbackFor = {PaiementRefuseException.class, ScheduleConflictException.class})
-    public ReservationResponse payer(Long id, String acteur) {
+    public ReservationResponse payer(Long id, String acteur) { return payer(id, acteur, true); }
+
+    @Transactional(noRollbackFor = {PaiementRefuseException.class, ScheduleConflictException.class})
+    public ReservationResponse payer(Long id, String acteur, boolean accepterSimulation) {
         Reservation reservation = reservationVerrouillee(id);
         LocalDateTime now = maintenant();
         if (reservation.getStatut() == StatutReservation.EN_ATTENTE && reservation.getExpireLe() != null && !now.isBefore(reservation.getExpireLe())) {
@@ -64,7 +67,7 @@ public class ReservationService {
         reservation.verifierPaiement(now);
         com.cinemamanager.model.Paiement payment;
         try {
-            payment = paiements.payer(reservation);
+            payment = paiements.payer(reservation, accepterSimulation);
         } catch (PaiementRefuseException failure) {
             try {
                 reservation.setStatutPaiement(paiements.trouver(reservation.getId()).getStatut());
@@ -136,18 +139,48 @@ public class ReservationService {
     }
 
     @Transactional(readOnly = true)
-    public List<ReservationResponse> toutesReservations(String recherche, String statut, LocalDateTime debut, LocalDateTime fin) {
+    public List<ReservationResponse> toutesReservations(String recherche, String statut, LocalDateTime debut, LocalDateTime fin,
+                                                        Long filmId, Long sessionId) {
         String term = recherche == null ? "" : recherche.trim().toLowerCase(Locale.ROOT);
         StatutReservation state = statut == null || statut.isBlank() ? null : StatutReservation.valueOf(statut.toUpperCase(Locale.ROOT));
         return reservations.findAllByOrderByCreeLeDesc().stream()
                 .filter(r -> state == null || r.getStatut() == state)
-                .filter(r -> debut == null || !r.getCreeLe().isBefore(debut))
-                .filter(r -> fin == null || !r.getCreeLe().isAfter(fin))
-                .filter(r -> term.isEmpty() || r.getClient().nom().toLowerCase(Locale.ROOT).contains(term)
-                        || r.getClient().getEmail().toLowerCase(Locale.ROOT).contains(term)
+                .filter(r -> debut == null || (r.getCreeLe() != null && !r.getCreeLe().isBefore(debut)))
+                .filter(r -> fin == null || (r.getCreeLe() != null && !r.getCreeLe().isAfter(fin)))
+                .filter(r -> filmId == null || filmId.equals(r.getSession().getMovie().getId()))
+                .filter(r -> sessionId == null || sessionId.equals(r.getSession().getId()))
+                .filter(r -> term.isEmpty() || (r.getClient() != null && r.getClient().nom().toLowerCase(Locale.ROOT).contains(term))
+                        || (r.getClient() != null && r.getClient().email().toLowerCase(Locale.ROOT).contains(term))
                         || r.getSession().getMovie().getTitle().toLowerCase(Locale.ROOT).contains(term)
                         || String.valueOf(r.getId()).contains(term))
                 .map(this::reponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ReservationResponse> recentes(int limite) {
+        return reservations.findAllByOrderByCreeLeDesc().stream().limit(Math.max(1, limite)).map(this::reponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ReservationResponse> parClient(String email) {
+        if (email == null || email.isBlank()) return List.of();
+        String normalized = email.trim().toLowerCase(Locale.ROOT);
+        return reservations.findAllByOrderByCreeLeDesc().stream()
+                .filter(r -> r.getClient() != null && r.getClient().email().equalsIgnoreCase(normalized))
+                .map(this::reponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<RemplissageResponse> remplissages() {
+        return sessions.findAll().stream().map(session -> {
+            int capacite = session.getRoom().getCapacity();
+            int occupees = (int) reservations.findBySession_Id(session.getId()).stream()
+                    .filter(r -> STATUTS_OCCUPANTS.contains(r.getStatut()))
+                    .mapToLong(r -> r.getSeats().size()).sum();
+            int disponibles = Math.max(0, capacite - occupees);
+            int taux = capacite == 0 ? 0 : (int) Math.round(occupees * 100.0 / capacite);
+            return new RemplissageResponse(session.getId(), capacite, occupees, disponibles, taux, disponibles == 0 && capacite > 0);
+        }).toList();
     }
 
     public List<SiegeDisponibleResponse> siegesDisponibles(Long sessionId) {
@@ -244,12 +277,14 @@ public class ReservationService {
                 .map(s -> catalogue.calculerTarifSiegeDetail(reservation.getCategorieClient(), reservation.getSession(), s,
                         reservation.getSession().getDateTime())).toList();
         Client client = reservation.getClient();
+        String format = reservation.getSession().getFormat() == FormatSeance.FORMAT_3D ? "3D" : reservation.getSession().getFormat().name();
         return new ReservationResponse(reservation.getId(), reservation.getSession().getId(),
                 reservation.getSession().getMovie().getTitle(), reservation.getSession().getDateTime(),
                 client == null ? "Client historique" : client.nom(), client == null ? "" : client.email(),
                 client == null ? 0 : client.age(), reservation.getCategorieClient(), reservation.getStatut(),
                 reservation.getStatutPaiement(), reservation.getMontantTotal(), "DT",
-                reservation.getCreeLe(), reservation.getExpireLe(), seats);
+                reservation.getCreeLe(), reservation.getExpireLe(), seats,
+                reservation.getSession().getRoom().getName(), format);
     }
 
     private LocalDateTime maintenant() { return LocalDateTime.now(clock); }

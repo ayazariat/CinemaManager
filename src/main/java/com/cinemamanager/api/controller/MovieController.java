@@ -37,7 +37,8 @@ public class MovieController {
     @ResponseStatus(HttpStatus.CREATED)
     public MovieResponse createMovie(@Valid @RequestBody MovieRequest request) {
         return response(movies.create(request.title(), request.director(), request.duration(),
-                request.genre(), request.ageRating(), request.releaseDate()));
+                request.genre(), request.ageRating(), request.releaseDate(),
+                request.description(), request.posterUrl(), request.trailerUrl()));
     }
 
     @PutMapping("/{id}")
@@ -46,6 +47,9 @@ public class MovieController {
         movies.findById(id);
         Movie updated = new Movie(id, request.title(), request.director(), request.duration(),
                 request.genre(), request.ageRating(), request.releaseDate());
+        updated.setDescription(request.description());
+        updated.setPosterUrl(request.posterUrl());
+        updated.setTrailerUrl(request.trailerUrl());
         return response(movies.update(updated));
     }
 
@@ -56,6 +60,7 @@ public class MovieController {
 
     private MovieResponse response(Movie movie) {
         return new MovieResponse(movie.getId(), movie.getTitle(), movie.getDirector(), movie.getDuration(),
-                movie.getGenre(), movie.getAgeRating(), movie.getReleaseDate());
+                movie.getGenre(), movie.getAgeRating(), movie.getReleaseDate(),
+                movie.getDescription(), movie.getPosterUrl(), movie.getTrailerUrl());
     }
 }

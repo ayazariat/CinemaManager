@@ -23,8 +23,22 @@ public class MovieService {
         if (movie.getId() != null && movies.existsById(movie.getId())) throw new IllegalArgumentException("Un film utilise déjà cet identifiant.");
         return movies.save(movie);
     }
+    public Movie create(String title, String director, int duration, String genre, String ageRating, LocalDate releaseDate,
+                        String description, String posterUrl, String trailerUrl) {
+        return add(withExtras(title, director, duration, genre, ageRating, releaseDate, description, posterUrl, trailerUrl));
+    }
+
     public Movie create(String title, String director, int duration, String genre, String ageRating, LocalDate releaseDate) {
-        return movies.save(new Movie(null, title, director, duration, genre, ageRating, releaseDate));
+        return add(withExtras(title, director, duration, genre, ageRating, releaseDate, null, null, null));
+    }
+
+    private Movie withExtras(String title, String director, int duration, String genre, String ageRating, LocalDate releaseDate,
+                             String description, String posterUrl, String trailerUrl) {
+        Movie movie = new Movie(null, title, director, duration, genre, ageRating, releaseDate);
+        movie.setDescription(description);
+        movie.setPosterUrl(posterUrl);
+        movie.setTrailerUrl(trailerUrl);
+        return movie;
     }
     @Transactional(readOnly = true)
     public List<Movie> findAll() { return movies.findAll(); }
@@ -37,6 +51,7 @@ public class MovieService {
         Movie stored = findById(movie.getId());
         stored.setTitle(movie.getTitle()); stored.setDirector(movie.getDirector()); stored.setDuration(movie.getDuration());
         stored.setGenre(movie.getGenre()); stored.setAgeRating(movie.getAgeRating()); stored.setReleaseDate(movie.getReleaseDate());
+        stored.setDescription(movie.getDescription()); stored.setPosterUrl(movie.getPosterUrl()); stored.setTrailerUrl(movie.getTrailerUrl());
         return movies.save(stored);
     }
     public void delete(Long id) {

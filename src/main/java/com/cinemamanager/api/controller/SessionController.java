@@ -9,6 +9,7 @@ import com.cinemamanager.service.SessionService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -65,6 +66,11 @@ public class SessionController {
                 rooms.findById(request.roomId()), request.dateTime());
         return response(session);
     }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteSession(@PathVariable("id") Long id) { sessions.delete(id); }
 
     private SessionResponse response(Session session) {
         String format = session.getFormat() == com.cinemamanager.model.FormatSeance.FORMAT_3D
