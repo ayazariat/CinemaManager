@@ -1,0 +1,75 @@
+<section class="page-title-row reservation-heading">
+  <div><h2>Réservations &amp; paiements</h2><p>Choisissez les places, vérifiez le tarif calculé par le serveur, puis simulez le paiement.</p></div>
+  <span class="hold-chip"><span></span> Verrouillage de 5 min</span>
+</section>
+
+@if (notice()) { <div class="alert alert-success"><span>✓</span><span>{{ notice() }}</span></div> }
+@if (error()) { <div class="alert alert-error"><span>!</span><span>{{ error() }}</span></div> }
+
+<section class="reservation-hero">
+  <div class="hero-copy"><span class="section-kicker">PARCOURS CLIENT</span><h3>De la sélection au ticket confirmé</h3><p>La catégorie, les suppléments et le total sont déterminés par le backend à partir du profil, de la séance et des sièges.</p></div>
+  <div class="hero-steps"><span class="step active"><b>01</b> Choisir</span><i></i><span class="step"><b>02</b> Estimer</span><i></i><span class="step"><b>03</b> Payer</span></div>
+</section>
+
+<div class="reservation-layout">
+  <section class="panel booking-panel">
+    <div class="panel-heading"><div><span class="section-kicker">NOUVELLE RÉSERVATION</span><h3>Informations du client</h3></div><span class="panel-step">01</span></div>
+    @if (loading()) { <div class="loading-state">Chargement des séances…</div> }
+    @else if (!sessions().length) { <div class="table-empty"><strong>Aucune séance à réserver</strong><p>Programmez d’abord une projection dans le planning.</p></div> }
+    @else {
+      <form [formGroup]="form" (ngSubmit)="estimate()" novalidate>
+        <div class="form-grid">
+          <div class="form-field full"><label for="reservation-session">Séance</label><select id="reservation-session" class="select-field full-select" formControlName="sessionId"><option value="">Sélectionnez une projection</option>@for (session of sessions(); track session.id) { <option [value]="session.id">{{ session.movie.title }} · {{ session.dateTime | date:'dd/MM/yyyy à HH:mm' }} · {{ session.format }} · {{ session.room.name }}</option> }</select>@if (form.controls.sessionId.touched && form.controls.sessionId.invalid) { <small class="form-error">Choisissez une séance.</small> }</div>
+          <div class="form-field"><label for="reservation-name">Nom complet</label><input id="reservation-name" class="field" formControlName="nom" [readonly]="auth.user()?.role === 'CLIENT'" placeholder="Ex. Amira Ben Salem" autocomplete="name" />@if (form.controls.nom.touched && form.controls.nom.invalid) { <small class="form-error">Saisissez un nom (100 caractères maximum).</small> }</div>
+          <div class="form-field"><label for="reservation-email">Adresse e-mail</label><input id="reservation-email" class="field" type="email" formControlName="email" [readonly]="auth.user()?.role === 'CLIENT'" placeholder="vous@exemple.tn" autocomplete="email" />@if (form.controls.email.touched && form.controls.email.invalid) { <small class="form-error">Saisissez une adresse e-mail valide.</small> }</div>
+          <div class="form-field"><label for="reservation-age">Âge</label><input id="reservation-age" class="field" type="number" min="0" max="120" formControlName="age" />@if (form.controls.age.touched && form.controls.age.invalid) { <small class="form-error">L’âge doit être compris entre 0 et 120 ans.</small> }</div>
+          <label class="proof-toggle"><input type="checkbox" formControlName="justificatifEtudiantValide" /><span class="toggle-mark"></span><span><strong>Justificatif étudiant valide</strong><small>La catégorie sera vérifiée et calculée par le serveur.</small></span></label>
+        </div>
+
+        <div class="seat-section">
+          <div class="seat-heading"><div><h4>Choix des sièges</h4><p>Sélectionnez des places libres dans la salle.</p></div><div class="seat-legend"><span><i></i> Libre</span><span><i class="chosen"></i> Choisi</span><span><i class="premium"></i> VIP</span></div></div>
+          @if (loadingSeats()) { <div class="loading-state">Chargement du plan de salle…</div> }
+          @else if (!form.controls.sessionId.value) { <div class="seat-empty">Sélectionnez une séance pour afficher les places.</div> }
+          @else { <div class="screen-label"><span></span> ÉCRAN</div><div class="seat-grid">@for (seat of seats(); track seat.id) { <button type="button" class="seat-button" [class.selected]="isSelected(seat.id)" [class.vip]="seat.vip" [class.unavailable]="!seat.disponible" [disabled]="!seat.disponible || !!current()" [attr.aria-pressed]="isSelected(seat.id)" [attr.aria-label]="'Rangée ' + seat.rangee + ', siège ' + seat.numero + (seat.vip ? ', VIP' : '') + (seat.disponible ? ', libre' : ', occupé')" (click)="toggleSeat(seat)"><span>{{ seat.rangee }}{{ seat.numero }}</span>@if (seat.vip) { <small>VIP</small> }</button> }</div>
+            @if (!seats().length) { <div class="seat-empty">Aucun siège n’est configuré pour cette salle.</div> }
+          }
+          <div class="selected-summary"><span>{{ selectedSeatIds().length }} siège{{ selectedSeatIds().length === 1 ? '' : 's' }} sélectionné{{ selectedSeatIds().length === 1 ? '' : 's' }}</span><button class="button button-secondary estimate-button" type="submit" [disabled]="quoting() || loadingSeats() || !seats().length">{{ quoting() ? 'Calcul…' : 'Calculer le tarif' }}</button></div>
+        </div>
+      </form>
+    }
+  </section>
+
+  <aside class="panel price-panel">
+    <div class="panel-heading"><div><span class="section-kicker">DEVIS SERVEUR</span><h3>Détail du tarif</h3></div><span class="panel-step">02</span></div>
+    @if (quote(); as detail) {
+      <div class="category-result"><span>Catégorie attribuée</span><strong>{{ detail.categorieClient }}</strong></div>
+      <div class="price-lines">
+        <div><span>Tarif de base</span><strong>{{ detail.totalBase | number:'1.2-2' }} {{ detail.devise }}</strong></div>
+        <div><span>Supplément 3D</span><strong>+ {{ detail.totalSurcharge3D | number:'1.2-2' }} {{ detail.devise }}</strong></div>
+        <div><span>Sièges VIP</span><strong>+ {{ detail.totalSurchargeVIP | number:'1.2-2' }} {{ detail.devise }}</strong></div>
+        <div><span>Weekend</span><strong>+ {{ detail.totalSurchargeWeekend | number:'1.2-2' }} {{ detail.devise }}</strong></div>
+      </div>
+      <div class="seat-price-list">@for (seat of detail.sieges; track seat.seatId) { <div><span>Siège {{ seat.rangee }}{{ seat.numero }} @if (seat.vip) { <small>VIP</small> }</span><strong>{{ seat.total | number:'1.2-2' }} {{ detail.devise }}</strong></div> }</div>
+      <div class="price-total"><span>Total à payer</span><strong>{{ detail.total | number:'1.2-2' }} <small>{{ detail.devise }}</small></strong></div>
+      <button class="button button-primary full-button" type="button" (click)="createReservation()" [disabled]="creating()">{{ creating() ? 'Création…' : 'Bloquer les sièges · 5 min' }}</button>
+    } @else {
+      <div class="quote-placeholder"><span class="ticket-mark">▤</span><strong>Votre tarif apparaîtra ici</strong><p>Choisissez une séance, renseignez le profil et sélectionnez vos sièges. Le serveur calculera le tarif exact.</p></div>
+      <div class="price-note"><span>i</span><p>Montants affichés en DT. Les prix et règles sont fournis par le backend.</p></div>
+    }
+  </aside>
+</div>
+
+@if (current(); as reservation) {
+  <section class="panel current-reservation">
+    <div class="panel-heading"><div><span class="section-kicker">RÉSERVATION #{{ reservation.id }}</span><h3>{{ reservation.film }}</h3><p>{{ reservation.dateSeance | date:'EEEE dd MMMM yyyy · HH:mm' }} · {{ reservation.client }} · {{ reservation.categorie }}</p></div><span class="status-pill" [class]="'status-pill status-' + reservation.statut.toLowerCase()">{{ statusLabel(reservation.statut) }}</span></div>
+    <div class="reservation-summary"><div><span>Sièges</span><strong>{{ reservation.sieges.length ? seatLabels(reservation) : 'Libérés' }}</strong></div><div><span>Paiement</span><strong>{{ reservation.statutPaiement }}</strong></div><div><span>Total</span><strong>{{ reservation.montantTotal | number:'1.2-2' }} {{ reservation.devise }}</strong></div><div><span>Verrou expire</span><strong>{{ reservation.expireLe ? (reservation.expireLe | date:'HH:mm:ss') : '—' }}</strong></div></div>
+    @if (reservation.statut === 'EN_ATTENTE') { <div class="action-row"><p>Le paiement confirme la réservation. Les sièges seront libérés automatiquement si le verrou expire.</p><div><button class="button button-danger" type="button" (click)="cancel()" [disabled]="cancelling()">Annuler</button><button class="button button-primary" type="button" (click)="pay()" [disabled]="paying()">{{ paying() ? 'Paiement…' : 'Payer maintenant' }}</button></div></div> }
+    @else if (reservation.statut === 'CONFIRMEE') { <div class="action-row"><p>Annulation possible jusqu’à une heure avant le début de la séance.</p><button class="button button-danger" type="button" (click)="cancel()" [disabled]="cancelling()">{{ cancelling() ? 'Annulation…' : 'Annuler et demander le remboursement' }}</button></div> }
+    @else if (reservation.statut === 'ANNULEE' && reservation.statutPaiement === 'PAYE') { <div class="action-row"><p>The reservation is cancelled, but the previous refund failed. Retry it here.</p><button class="button button-primary" type="button" (click)="refund()" [disabled]="refunding()">{{ refunding() ? 'Refunding...' : 'Retry refund' }}</button></div> }
+    @if (history().length) { <div class="history-strip"><h4>Historique des états</h4><ol>@for (event of history(); track event.id) { <li><span class="history-dot"></span><div><strong>{{ event.ancienEtat ? statusLabel(event.ancienEtat) : 'Création' }} → {{ statusLabel(event.nouvelEtat) }}</strong><small>{{ event.dateTransition | date:'dd/MM/yyyy HH:mm:ss' }} · {{ event.acteur || 'Système' }}</small></div></li> }</ol></div> }
+  </section>
+}
+
+@if (sessionReservations().length) {
+  <section class="panel session-reservations"><div class="panel-heading"><div><span class="section-kicker">SÉANCE SÉLECTIONNÉE</span><h3>Réservations en cours</h3></div><span class="count-chip">{{ sessionReservations().length }}</span></div><div class="compact-list">@for (item of sessionReservations().slice(0, 6); track item.id) { <div><span class="mini-status" [class]="'mini-status mini-' + item.statut.toLowerCase()"></span><strong>#{{ item.id }} · {{ item.client }}</strong><small>{{ item.statut }} · {{ item.montantTotal | number:'1.2-2' }} {{ item.devise }}</small></div> }</div></section>
+}

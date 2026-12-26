@@ -1,0 +1,539 @@
+<!-- ============ EN-TÊTE DE RÉSERVATION ============ -->
+<header class="rsv-header">
+  <div class="rsv-header-copy">
+    <p class="rsv-kicker">CINEMAMANAGER · RÉSERVATION</p>
+    <h2>Réservez votre séance</h2>
+    <p class="rsv-subtitle">Film, sièges, paiement simulé — votre place en quatre étapes.</p>
+  </div>
+  <a class="button button-ghost" routerLink="/films">← Retour au catalogue</a>
+</header>
+
+<!-- ============ PARCOURS 4 ÉTAPES ============ -->
+<nav class="rsv-journey" aria-label="Progression de la réservation">
+  @for (label of journeyLabels; track label; let i = $index) {
+    <div class="journey-step" [class.active]="step() === i + 1" [class.done]="step() > i + 1">
+      <span class="journey-bullet">
+        @if (step() > i + 1) {
+          ✓
+        } @else {
+          {{ i + 1 }}
+        }
+      </span>
+      <span class="journey-label">{{ label }}</span>
+    </div>
+    @if (i < journeyLabels.length - 1) {
+      <span class="journey-line" [class.filled]="step() > i + 1"></span>
+    }
+  }
+</nav>
+
+@if (notice()) {
+  <div class="alert alert-success">
+    <span>✓</span><span>{{ notice() }}</span>
+  </div>
+}
+@if (error()) {
+  <div class="alert alert-error">
+    <span>!</span><span>{{ error() }}</span>
+  </div>
+}
+
+@if (loading()) {
+  <div class="rsv-skeleton-hero">
+    <span class="sk sk-poster-lg"></span>
+    <div class="rsv-skeleton-copy">
+      <span class="sk sk-line w40"></span>
+      <span class="sk sk-line w70 tall"></span>
+      <span class="sk sk-line w90"></span>
+      <span class="sk sk-line w55"></span>
+    </div>
+  </div>
+}
+
+@if (movie(); as film) {
+  <!-- ============ CARTE FILM PREMIUM ============ -->
+  <section class="rsv-film-card">
+    <div class="rsv-film-poster">
+      <img
+        [src]="poster(film.posterUrl, film.trailerUrl)"
+        [alt]="'Affiche de ' + film.title"
+        (error)="broken($event)"
+      />
+      <span class="rsv-poster-glow" aria-hidden="true"></span>
+    </div>
+    <div class="rsv-film-body">
+      <p class="rsv-kicker">AUJOURD'HUI À L'AFFICHE</p>
+      <h3>{{ film.title }}</h3>
+      <div class="rsv-meta">
+        <span class="chip chip-red">{{ film.genre }}</span>
+        <span class="chip">◷ {{ film.duration }} min</span>
+        @if (film.ageRating) {
+          <span class="chip">{{ film.ageRating }}</span>
+        }
+        @if (film.releaseDate) {
+          <span class="chip">{{ film.releaseDate | date: 'yyyy' }}</span>
+        }
+      </div>
+      @if (film.description) {
+        <p class="rsv-desc">{{ film.description }}</p>
+      }
+      @if (selectedSession(); as session) {
+        <div class="rsv-session-recap">
+          <span class="rsv-session-dot"></span>
+          Votre séance :
+          <strong>{{ session.dateTime | date: 'EEEE dd MMMM · HH:mm' }}</strong>
+          <em>{{ session.format }} · {{ session.roomName }}</em>
+        </div>
+      }
+    </div>
+  </section>
+}
+
+<div class="rsv-layout">
+  <div class="rsv-main">
+    <!-- ============ ÉTAPE 1 · SÉANCES ============ -->
+    @if (step() < 3 && !reservation()) {
+      <section class="rsv-stage" [class.done]="step() > 1">
+        <header class="rsv-stage-head">
+          <div>
+            <span class="rsv-step-tag">ÉTAPE 1</span>
+            <h3>Choisissez votre séance</h3>
+          </div>
+        </header>
+        @if (sessions().length === 0) {
+          <div class="rsv-empty">
+            <strong>Aucune séance à venir</strong>
+            <p>Ce film n'est pas encore programmé. Revenez bientôt.</p>
+          </div>
+        } @else {
+          <div class="rsv-date-tabs" role="tablist" aria-label="Choisir une date">
+            @for (day of sessionDates(); track day) {
+              <button
+                type="button"
+                role="tab"
+                class="date-tab"
+                [class.chosen]="activeDate() === day"
+                (click)="selectDate(day)"
+              >
+                {{ day | date: 'EEE dd MMM' }}
+              </button>
+            }
+          </div>
+          <div class="rsv-session-grid">
+            @for (session of sessionsForDate(); track session.id) {
+              <button
+                type="button"
+                class="session-card"
+                [class.chosen]="selectedSessionId() === session.id"
+                (click)="pickSession(session.id)"
+              >
+                <span class="session-hour">{{ session.dateTime | date: 'HH:mm' }}</span>
+                <span class="session-format">{{ session.format }}</span>
+                <span class="session-room">{{ session.roomName }}</span>
+                <span class="session-state">{{ session.complete ? 'Complet' : 'Disponible' }}</span>
+              </button>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ============ ÉTAPE 2 · SIÈGES ============ -->
+    @if (selectedSessionId() && !reservation()) {
+      <section class="rsv-stage">
+        <header class="rsv-stage-head">
+          <div>
+            <span class="rsv-step-tag">ÉTAPE 2</span>
+            <h3>Choisissez vos places</h3>
+          </div>
+          <span class="rsv-count-pill"
+            >{{ selectedSeatIds().length }} place{{
+              selectedSeatIds().length === 1 ? '' : 's'
+            }}</span
+          >
+        </header>
+
+        <!-- Écran lumineux + plan de salle agrandi -->
+        <div class="cinema-screen">
+          <span class="screen-glow"></span>
+          <span class="screen-text">ÉCRAN</span>
+        </div>
+
+        @if (loadingSeats()) {
+          <div class="hall-skeleton">
+            @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
+              <span class="sk"></span>
+            }
+          </div>
+        } @else {
+          <div class="seat-map">
+            @for (row of seatRows(); track row.row) {
+              <div class="seat-row">
+                <span class="row-badge">{{ row.row }}</span>
+                @for (seat of row.seats; track seat.id) {
+                  <button
+                    type="button"
+                    class="seat"
+                    [class.selected]="isSelected(seat.id)"
+                    [class.vip]="seat.vip"
+                    [class.taken]="!seat.disponible"
+                    [disabled]="!seat.disponible"
+                    (click)="toggleSeat(seat)"
+                    [attr.title]="
+                      'Siège ' +
+                      seat.rangee +
+                      seat.numero +
+                      (seat.vip ? ' · VIP (supplément possible)' : '')
+                    "
+                    [attr.aria-label]="
+                      'Siège ' +
+                      seat.rangee +
+                      seat.numero +
+                      (seat.vip ? ' VIP' : '') +
+                      (seat.disponible ? '' : ' occupé')
+                    "
+                  >
+                    @if (seat.vip) {
+                      <span class="seat-vip-flag" aria-hidden="true">★</span>
+                    }
+                    {{ seat.numero }}
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Légende -->
+        <div class="seat-legend-row">
+          <span><i class="lg lg-free"></i> Siège standard</span>
+          <span><i class="lg lg-vip"></i> Siège VIP disponible</span>
+          <span><i class="lg lg-selected"></i> Siège sélectionné</span>
+          <span><i class="lg lg-taken"></i> Siège occupé</span>
+        </div>
+        @if (seatVipAvailable()) {
+          <p class="vip-availability-note">
+            ★ Les sièges de la dernière rangée sont VIP — un supplément VIP peut être appliqué au
+            calcul du tarif (règle serveur).
+          </p>
+        }
+
+        <!-- Résumé de sélection -->
+        <div class="selection-card" [class.has-pick]="selectedSeatIds().length">
+          @if (selectedSeatIds().length) {
+            <div class="selection-head">
+              <strong>{{ selectedSeatIds().length }}</strong>
+              <span
+                >place{{ selectedSeatIds().length === 1 ? '' : 's' }} choisie{{
+                  selectedSeatIds().length === 1 ? '' : 's'
+                }}</span
+              >
+            </div>
+            <div class="selection-badges">
+              @for (label of selectedLabels(); track label) {
+                <span class="seat-badge" [class.gold]="isVipLabel(label)">{{ label }}</span>
+              }
+            </div>
+            @if (selectedVipCount()) {
+              <p class="selection-vip-note">
+                ★ {{ selectedVipCount() }} place{{ selectedVipCount() === 1 ? '' : 's' }} VIP
+              </p>
+            }
+          } @else {
+            <p class="selection-empty">Sélectionnez vos places pour continuer</p>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- ============ ÉTAPE 3 · PAIEMENT ============ -->
+    @if (reservation(); as reservation) {
+      @if (reservation.statut === 'EN_ATTENTE') {
+        <section class="rsv-stage">
+          <header class="rsv-stage-head">
+            <div>
+              <span class="rsv-step-tag">ÉTAPE 3</span>
+              <h3>Paiement</h3>
+              <p class="rsv-stage-sub">Simulation pédagogique · aucune transaction réelle.</p>
+            </div>
+            <span class="pay-badge">PAIEMENT DE SIMULATION</span>
+          </header>
+
+          <div class="pay-grid">
+            <!-- Formulaire à gauche -->
+            <div class="pay-form">
+              <label>
+                <span>Nom du titulaire</span>
+                <input
+                  maxlength="60"
+                  placeholder="Prénom Nom"
+                  autocomplete="off"
+                  [ngModel]="cardHolder()"
+                  (ngModelChange)="cardHolder.set($event)"
+              /></label>
+              <label>
+                <span>Numéro de carte</span>
+                <input
+                  maxlength="19"
+                  placeholder="4242 4242 4242 4242"
+                  autocomplete="off"
+                  inputmode="numeric"
+                  [ngModel]="cardNumber()"
+                  (ngModelChange)="cardNumber.set($event)"
+              /></label>
+              <div class="pay-form-row">
+                <label>
+                  <span>Expiration</span>
+                  <input
+                    maxlength="5"
+                    placeholder="MM/AA"
+                    autocomplete="off"
+                    [ngModel]="cardExpiry()"
+                    (ngModelChange)="cardExpiry.set($event)"
+                /></label>
+                <label>
+                  <span>CVV</span>
+                  <input
+                    maxlength="3"
+                    placeholder="•••"
+                    autocomplete="off"
+                    inputmode="numeric"
+                    [ngModel]="cardCvv()"
+                    (ngModelChange)="cardCvv.set($event)"
+                /></label>
+              </div>
+              <p class="pay-note">
+                <span class="pay-lock">🔒</span>
+                Données fictives uniquement — rien n'est envoyé ni enregistré.
+              </p>
+            </div>
+
+            <!-- Carte visuelle + récapitulatif à droite -->
+            <div class="pay-side">
+              <div class="credit-card-visual" aria-hidden="false">
+                <div class="cc-top">
+                  <span class="cc-chip"></span>
+                  <span class="cc-network">SIMULATION</span>
+                </div>
+                <span class="cc-number">{{ maskedCard() }}</span>
+                <div class="cc-bottom">
+                  <span>{{ maskedHolder() }}</span>
+                  <span>{{ maskedExpiry() }}</span>
+                </div>
+              </div>
+              <div class="pay-total">
+                <span>Montant à régler</span>
+                <strong
+                  >{{ reservation.montantTotal | number: '1.2-2' }} {{ reservation.devise }}</strong
+                >
+              </div>
+            </div>
+          </div>
+
+          <div class="rsv-actions">
+            <button
+              class="button button-secondary"
+              type="button"
+              (click)="pay(false)"
+              [disabled]="paying()"
+            >
+              Simuler un refus
+            </button>
+            <button
+              class="button button-primary pay-confirm"
+              type="button"
+              (click)="pay(true)"
+              [disabled]="paying()"
+            >
+              @if (paying()) {
+                <span class="paying-spinner"></span> Paiement en cours…
+              } @else {
+                Confirmer le paiement
+              }
+            </button>
+          </div>
+        </section>
+      } @else if (reservation.statut === 'CONFIRMEE') {
+        <!-- ============ ÉTAPE 4 · CONFIRMATION ============ -->
+        <section class="rsv-stage ticket-stage">
+          <div class="ticket-success">
+            <span class="ticket-check" aria-hidden="true">✓</span>
+            <h3>Votre réservation est confirmée !</h3>
+          </div>
+          <article class="digital-ticket">
+            <header class="ticket-head">
+              <div class="ticket-brand">
+                <span class="brand-mark"><span></span></span>
+                CINEMA<span>MANAGER</span>
+              </div>
+              <span class="status-pill status-confirmee">{{
+                statusLabel(reservation.statut)
+              }}</span>
+            </header>
+            <p class="ticket-ref">BILLET NUMÉRIQUE · RÉF. #{{ reservation.id }}</p>
+            <div class="ticket-body">
+              <div>
+                <span>Film</span><strong>{{ reservation.film }}</strong>
+              </div>
+              <div>
+                <span>Séance</span
+                ><strong>{{ reservation.dateSeance | date: 'EEEE dd/MM/yyyy · HH:mm' }}</strong>
+              </div>
+              <div>
+                <span>Salle</span
+                ><strong>{{ reservation.salle }} · {{ reservation.format }}</strong>
+              </div>
+              <div>
+                <span>Sièges</span><strong>{{ seatLabels(reservation) }}</strong>
+              </div>
+              <div>
+                <span>Client</span><strong>{{ reservation.client }}</strong>
+              </div>
+              <div>
+                <span>Total payé</span
+                ><strong
+                  >{{ reservation.montantTotal | number: '1.2-2' }} {{ reservation.devise }}</strong
+                >
+              </div>
+            </div>
+            <div class="ticket-perf" aria-hidden="true"></div>
+            <div class="rsv-actions">
+              <button class="button button-primary" type="button" (click)="downloadTicket()">
+                ⬇ Télécharger le ticket
+              </button>
+              <a class="button button-secondary" routerLink="/mes-reservations"
+                >Voir mes réservations</a
+              >
+              <a class="button button-ghost" routerLink="/films">← Retour à l'accueil</a>
+            </div>
+          </article>
+        </section>
+      } @else {
+        <section class="rsv-stage">
+          <div class="rsv-empty">
+            <p>
+              Réservation {{ statusLabel(reservation.statut).toLowerCase() }}. Lancez une nouvelle
+              réservation depuis le catalogue.
+            </p>
+            <a class="button button-secondary" routerLink="/films">Retour au catalogue</a>
+          </div>
+        </section>
+      }
+    }
+  </div>
+
+  <!-- ============ PANNEAU RÉCAPITULATIF STICKY ============ -->
+  @if (movie(); as film) {
+    <aside class="rsv-rail">
+      <div class="rail-card">
+        <div class="rail-poster">
+          <img
+            [src]="poster(film.posterUrl, film.trailerUrl)"
+            [alt]="''"
+            (error)="broken($event)"
+          />
+        </div>
+        <div class="rail-info">
+          <strong class="rail-title">{{ film.title }}</strong>
+          @if (selectedSession(); as session) {
+            <span class="rail-line">◷ {{ session.dateTime | date: 'EEE dd MMM · HH:mm' }}</span>
+            <span class="rail-line">⌂ {{ session.roomName }} · {{ session.format }}</span>
+          }
+          @if (selectedSeatIds().length) {
+            <span class="rail-line">✦ {{ selectedLabels().join(', ') }}</span>
+          }
+          @if (quote(); as detail) {
+            <div class="rail-price-detail">
+              <div>
+                <span>Base</span><b>{{ detail.totalBase | number: '1.2-2' }} {{ detail.devise }}</b>
+              </div>
+              @if (detail.totalSurcharge3D > 0) {
+                <div>
+                  <span>3D</span><b>+ {{ detail.totalSurcharge3D | number: '1.2-2' }}</b>
+                </div>
+              }
+              @if (detail.totalSurchargeVIP > 0) {
+                <div>
+                  <span>VIP</span><b>+ {{ detail.totalSurchargeVIP | number: '1.2-2' }}</b>
+                </div>
+              }
+              @if (detail.totalSurchargeWeekend > 0) {
+                <div>
+                  <span>Week-end</span><b>+ {{ detail.totalSurchargeWeekend | number: '1.2-2' }}</b>
+                </div>
+              }
+            </div>
+            <div class="rail-total">
+              <span>Total</span>
+              <strong>{{ detail.total | number: '1.2-2' }} {{ detail.devise }}</strong>
+            </div>
+            @if (!reservation()) {
+              <button
+                class="button button-primary rail-cta"
+                type="button"
+                (click)="createReservation()"
+                [disabled]="creating()"
+              >
+                {{ creating() ? 'Création…' : 'Bloquer mes sièges · 5 min' }}
+              </button>
+            }
+          } @else if (!reservation()) {
+            <!-- Formulaire tarifaire dans le rail -->
+            <div class="rail-price-form">
+              <label>
+                <span>Âge</span>
+                <select [ngModel]="age()" (ngModelChange)="age.set(+$event); quote.set(null)">
+                  <option value="6">Enfant (moins de 12 ans)</option>
+                  <option value="17">Étudiant</option>
+                  <option value="30">Adulte</option>
+                  <option value="68">Senior</option>
+                </select>
+              </label>
+              <label class="rail-check">
+                <input
+                  type="checkbox"
+                  [ngModel]="student()"
+                  (ngModelChange)="student.set($event); quote.set(null)"
+                />
+                Justificatif étudiant
+              </label>
+            </div>
+            <button
+              class="button button-primary rail-cta"
+              type="button"
+              (click)="estimate()"
+              [disabled]="quoting() || !selectedSeatIds().length || !selectedSessionId()"
+            >
+              {{ quoting() ? 'Calcul…' : 'Calculer mon tarif' }}
+            </button>
+            @if (!selectedSeatIds().length) {
+              <p class="rail-hint">Choisissez au moins un siège sur le plan.</p>
+            }
+          }
+        </div>
+      </div>
+    </aside>
+  }
+</div>
+
+@if (reservation(); as reservation) {
+  @if (history().length) {
+    <div class="history-strip">
+      <h4>Historique des états</h4>
+      <ol>
+        @for (event of history(); track event.id) {
+          <li>
+            <span class="history-dot"></span>
+            <div>
+              <strong
+                >{{ event.ancienEtat ? statusLabel(event.ancienEtat) : 'Création' }} →
+                {{ statusLabel(event.nouvelEtat) }}</strong
+              >
+              <small>{{ event.dateTransition | date: 'dd/MM/yyyy HH:mm:ss' }}</small>
+            </div>
+          </li>
+        }
+      </ol>
+    </div>
+  }
+}

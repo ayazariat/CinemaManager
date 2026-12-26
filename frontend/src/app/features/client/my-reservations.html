@@ -1,0 +1,134 @@
+<section class="page-title-row">
+  <div>
+    <h2>Mes réservations</h2>
+    <p>Suivez vos réservations, paiements et remboursements.</p>
+  </div>
+  <a class="button button-primary" routerLink="/films"><span>＋</span> Nouvelle réservation</a>
+</section>
+@if (notice()) {
+  <div class="alert alert-success">
+    <span>✓</span><span>{{ notice() }}</span>
+  </div>
+}
+@if (error()) {
+  <div class="alert alert-error">
+    <span>!</span><span>{{ error() }}</span>
+  </div>
+}
+<section class="panel my-panel">
+  <div class="table-toolbar">
+    <label class="search-box"
+      ><span>⌕</span
+      ><input
+        class="field"
+        type="search"
+        placeholder="Film, client ou numéro…"
+        (input)="search.set($any($event.target).value)"
+    /></label>
+    <select
+      class="select-field"
+      [value]="filter()"
+      (change)="filter.set($any($event.target).value)"
+    >
+      <option value="">Tous les statuts</option>
+      <option value="EN_ATTENTE">En attente</option>
+      <option value="CONFIRMEE">Confirmée</option>
+      <option value="ANNULEE">Annulée</option>
+      <option value="REMBOURSEE">Remboursée</option>
+      <option value="EXPIREE">Expirée</option>
+    </select>
+    <button class="button button-quiet" type="button" (click)="load()">
+      <span>↻</span> Actualiser
+    </button>
+    <span class="result-count"
+      >{{ visible().length }} réservation{{ visible().length === 1 ? '' : 's' }}</span
+    >
+  </div>
+  @if (loading()) {
+    <div class="loading-state">Chargement de vos réservations…</div>
+  } @else if (visible().length === 0) {
+    <div class="table-empty">
+      <strong>Aucune réservation</strong>
+      <p>Réservez votre première séance depuis le catalogue.</p>
+      <a class="button button-secondary" routerLink="/films">Voir les films</a>
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>RÉSERVATION</th>
+            <th>FILM / SÉANCE</th>
+            <th>SIÈGES</th>
+            <th>MONTANT</th>
+            <th>PAIEMENT</th>
+            <th>STATUT</th>
+            <th><span class="visually-hidden">ACTIONS</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of visible(); track row.id) {
+            <tr>
+              <td>
+                <div class="primary-cell">
+                  <div>
+                    <strong>#{{ row.id }}</strong
+                    ><small>{{ row.creeLe | date: 'dd/MM/yyyy HH:mm' }}</small>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div class="primary-cell">
+                  <div>
+                    <strong>{{ row.film }}</strong
+                    ><small
+                      >{{ row.dateSeance | date: 'dd/MM/yyyy HH:mm' }} · {{ row.salle }} ·
+                      {{ row.format }}</small
+                    >
+                  </div>
+                </div>
+              </td>
+              <td>{{ seatLabels(row) }}</td>
+              <td>
+                <strong>{{ row.montantTotal | number: '1.2-2' }} {{ row.devise }}</strong
+                ><small class="payment-ref">{{ paymentReference(row.id) }}</small>
+              </td>
+              <td>{{ paymentLabel(row.id) }}</td>
+              <td>
+                <span
+                  class="status-pill"
+                  [class]="'status-pill status-' + row.statut.toLowerCase()"
+                  >{{ statusLabel(row.statut) }}</span
+                >
+              </td>
+              <td>
+                <div class="row-actions">
+                  @if (canCancel(row)) {
+                    <button
+                      class="button-icon danger"
+                      type="button"
+                      [disabled]="busyId() === row.id"
+                      (click)="cancel(row)"
+                    >
+                      ✕ Annuler
+                    </button>
+                  }
+                  @if (canRefund(row)) {
+                    <button
+                      class="button-icon"
+                      type="button"
+                      [disabled]="busyId() === row.id"
+                      (click)="refund(row)"
+                    >
+                      ↻ Remboursement
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

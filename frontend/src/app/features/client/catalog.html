@@ -1,0 +1,77 @@
+<section class="page-title-row">
+  <div>
+    <h2>Catalogue des films</h2>
+    <p>Découvrez les films diffusés dans notre cinéma.</p>
+  </div>
+</section>
+@if (error()) {
+  <div class="alert alert-error">
+    <span>!</span><span>{{ error() }}</span>
+  </div>
+}
+<section class="panel catalog-panel">
+  <div class="table-toolbar">
+    <label class="search-box"
+      ><span>⌕</span
+      ><input
+        class="field"
+        type="search"
+        placeholder="Rechercher un film, un réalisateur…"
+        (input)="setSearch($event)"
+    /></label>
+    <select class="select-field" [value]="genre()" (change)="setGenre($event)">
+      <option value="">Tous les genres</option>
+      @for (item of genres(); track item) {
+        <option [value]="item">{{ item }}</option>
+      }
+    </select>
+    <select class="select-field" [value]="availability()" (change)="setAvailability($event)">
+      <option value="">Tous les films</option>
+      <option value="disponible">Réservables</option>
+      <option value="bientot">Prochaines sorties</option>
+    </select>
+    <select class="select-field" [value]="sort()" (change)="setSort($event)">
+      <option value="title">Trier : titre</option>
+      <option value="recent">Trier : plus récents</option>
+      <option value="date">Trier : date de sortie</option>
+    </select>
+    <span class="result-count"
+      >{{ visible().length }} film{{ visible().length === 1 ? '' : 's' }}</span
+    >
+  </div>
+  @if (loading()) {
+    <div class="loading-state">Chargement du catalogue…</div>
+  } @else if (visible().length === 0) {
+    <div class="table-empty">
+      <strong>Aucun film</strong>
+      <p>Ajustez votre recherche ou revenez plus tard.</p>
+    </div>
+  } @else {
+    <div class="poster-grid">
+      @for (movie of visible(); track movie.id) {
+        <article class="poster-card">
+          <div class="poster-frame">
+            <img
+              [src]="poster(movie.posterUrl, movie.trailerUrl)"
+              [alt]="'Affiche de ' + movie.title"
+              (error)="broken($event)"
+            />
+          </div>
+          <div class="poster-body">
+            <strong>{{ movie.title }}</strong>
+            <small>{{ movie.genre }} · {{ movie.duration }} min · {{ movie.ageRating }}</small>
+            <p class="synopsis">{{ movie.description || 'Aucune description pour ce film.' }}</p>
+          </div>
+          <div class="poster-foot">
+            <a class="button button-secondary" [routerLink]="['/films', movie.id]">Détails</a>
+            @if (bookable(movie.id)) {
+              <a class="button button-primary" [routerLink]="['/reserver', movie.id]">Réserver</a>
+            } @else {
+              <span class="chip chip-muted">Bientôt disponible</span>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>

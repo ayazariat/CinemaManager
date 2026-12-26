@@ -1,0 +1,178 @@
+<section class="welcome-row">
+  <div>
+    <p class="section-kicker">VUE D’ENSEMBLE</p>
+    <h2>Bonjour, administrateur <span>✦</span></h2>
+    <p class="subtle">Voici l’activité réelle de votre cinéma, calculée par le backend.</p>
+  </div>
+  <div class="welcome-actions">
+    <a class="button button-primary" routerLink="/sessions"
+      ><span>＋</span> Programmer une séance</a
+    >
+    <button class="button button-quiet" type="button" (click)="refresh()">
+      <span class="refresh-icon">↻</span> Actualiser
+    </button>
+  </div>
+</section>
+@if (error()) {
+  <div class="alert alert-error">
+    <span>!</span>
+    <div>
+      <strong>Backend indisponible</strong>
+      <p>{{ error() }}</p>
+    </div>
+  </div>
+}
+@if (loading()) {
+  <div class="loading-line"><span></span> Récupération des données…</div>
+}
+<section class="stat-grid" aria-label="Statistiques du cinéma">
+  <article class="stat-card">
+    <div class="stat-icon red-icon">▣</div>
+    <div class="stat-meta">
+      <span>FILMS AU CATALOGUE</span><strong>{{ stats()?.films ?? '—' }}</strong
+      ><small>Référencés dans le système</small>
+    </div>
+    <a routerLink="/movies" aria-label="Voir les films">↗</a>
+  </article>
+  <article class="stat-card">
+    <div class="stat-icon amber-icon">▤</div>
+    <div class="stat-meta">
+      <span>SALLES</span><strong>{{ stats()?.salles ?? '—' }}</strong
+      ><small>Espaces de projection</small>
+    </div>
+    <a routerLink="/rooms" aria-label="Voir les salles">↗</a>
+  </article>
+  <article class="stat-card">
+    <div class="stat-icon blue-icon">▦</div>
+    <div class="stat-meta">
+      <span>SÉANCES PROGRAMMÉES</span><strong>{{ stats()?.seances ?? '—' }}</strong
+      ><small>Planning de projection</small>
+    </div>
+    <a routerLink="/sessions" aria-label="Voir les séances">↗</a>
+  </article>
+</section>
+<section class="stat-grid stat-grid-secondary" aria-label="Statistiques des réservations">
+  <article class="stat-card">
+    <div class="stat-icon green-icon">✓</div>
+    <div class="stat-meta">
+      <span>RÉSERVATIONS</span><strong>{{ stats()?.reservations ?? '—' }}</strong
+      ><small>Toutes statuts confondus</small>
+    </div>
+    <a routerLink="/admin/reservations" aria-label="Voir les réservations">↗</a>
+  </article>
+  <article class="stat-card">
+    <div class="stat-icon amber-icon">👥</div>
+    <div class="stat-meta">
+      <span>COMPTES UTILISATEURS</span><strong>{{ stats()?.utilisateurs ?? '—' }}</strong
+      ><small>Clients et administrateurs</small>
+    </div>
+    <a routerLink="/admin/utilisateurs" aria-label="Gérer les utilisateurs">↗</a>
+  </article>
+  <article class="stat-card">
+    <div class="stat-icon red-icon">◷</div>
+    <div class="stat-meta">
+      <span>EN ATTENTE DE PAIEMENT</span><strong>{{ stats()?.enAttente ?? '—' }}</strong
+      ><small>Verrous en cours</small>
+    </div>
+    <a routerLink="/admin/reservations" aria-label="Voir les réservations">↗</a>
+  </article>
+</section>
+<section class="dashboard-grid">
+  <article class="panel">
+    <div class="panel-heading">
+      <div>
+        <p class="section-kicker">RÉPARTITION</p>
+        <h3>Statuts des réservations</h3>
+      </div>
+      <span class="live-badge"><i></i> DONNÉES API</span>
+    </div>
+    <div class="status-mix" aria-label="Répartition des réservations par statut">
+      @for (row of statusMix(); track row.label) {
+        <div class="mix-row">
+          <span class="mix-label">{{ row.label }}</span>
+          <div class="mix-track">
+            <div
+              class="mix-fill"
+              [class]="row.tone"
+              [style.width.%]="loading() ? 6 : row.percent"
+            ></div>
+          </div>
+          <strong class="mix-value">{{ row.value }}</strong>
+        </div>
+      }
+    </div>
+    <div class="activity-foot">
+      <span>Synthèse fournie par /api/admin/tableau-de-bord</span><span class="pulse-dot"></span>
+    </div>
+  </article>
+  <article class="panel">
+    <div class="panel-heading">
+      <div>
+        <p class="section-kicker">APERÇU</p>
+        <h3>Catalogue &amp; planning</h3>
+      </div>
+      <a class="text-link" routerLink="/movies">Films <span>→</span></a>
+    </div>
+    <div class="activity-legend">
+      <span><i class="legend-red"></i> Films</span><span><i class="legend-gray"></i> Salles</span
+      ><span><i class="legend-soft"></i> Séances</span>
+    </div>
+    <div class="activity-chart" aria-label="Comparaison des nombres de films, salles et séances">
+      @for (bar of activityBars(); track $index) {
+        <div class="bar-group">
+          <div class="bar-value">
+            {{ [stats()?.films, stats()?.salles, stats()?.seances][$index] ?? 0 }}
+          </div>
+          <div class="bar-track">
+            <div
+              class="bar-fill"
+              [class]="'bar-fill tone-' + $index"
+              [style.height.%]="loading() ? 8 : bar"
+            ></div>
+          </div>
+          <span>{{ ['Films', 'Salles', 'Séances'][$index] }}</span>
+        </div>
+      }
+    </div>
+    <div class="activity-foot">
+      <span>Vue calculée à partir des réponses backend</span><span class="pulse-dot"></span>
+    </div>
+  </article>
+</section>
+<section class="panel recent-panel">
+  <div class="panel-heading">
+    <div>
+      <p class="section-kicker">ACTIVITÉ RÉCENTE</p>
+      <h3>Dernières réservations</h3>
+    </div>
+    <a class="text-link" routerLink="/admin/reservations">Tout l’historique <span>→</span></a>
+  </div>
+  @if (!loading() && recent().length === 0) {
+    <div class="empty-inline compact">
+      <p>Aucune réservation enregistrée pour le moment.</p>
+      <a routerLink="/movies">Ouvrir le catalogue</a>
+    </div>
+  }
+  <div class="recent-list">
+    @for (reservation of recent(); track reservation.id) {
+      <div class="recent-item">
+        <div class="movie-poster"><span>▶</span></div>
+        <div class="recent-title">
+          <strong>#{{ reservation.id }} · {{ reservation.film }}</strong
+          ><span
+            >{{ reservation.client }} ·
+            {{ reservation.dateSeance | date: 'dd/MM/yyyy HH:mm' }}</span
+          >
+        </div>
+        <span
+          class="mini-status"
+          [class]="'mini-status mini-' + reservation.statut.toLowerCase()"
+        ></span>
+        <span class="status-label">{{ statusLabel(reservation.statut) }}</span>
+        <span class="runtime"
+          >{{ reservation.montantTotal | number: '1.2-2' }} {{ reservation.devise }}</span
+        >
+      </div>
+    }
+  </div>
+</section>

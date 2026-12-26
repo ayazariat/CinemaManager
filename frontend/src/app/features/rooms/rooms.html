@@ -1,0 +1,40 @@
+<section class="page-title-row">
+  <div><h2>Vos salles</h2><p>Créez des salles avec le nom et les dimensions de votre choix.</p></div>
+  <button class="button button-primary" type="button" (click)="openCreate()">＋ Ajouter une salle</button>
+</section>
+@if (success()) { <div class="alert alert-success">✓ <span>{{ success() }}</span></div> }
+@if (error()) { <div class="alert alert-error">! <span>{{ error() }}</span></div> }
+<section class="room-summary">
+  <article class="summary-tile"><span class="summary-icon">▤</span><div><small>SALLES ENREGISTRÉES</small><strong>{{ loading() ? '—' : rooms().length }}</strong></div></article>
+  <article class="summary-tile"><span class="summary-icon seats-icon">⌗</span><div><small>CAPACITÉ INSTALLÉE</small><strong>{{ loading() ? '—' : totalSeats() }} <em>places</em></strong></div></article>
+  <label class="search-box room-search"><span>⌕</span><input class="field" type="search" placeholder="Rechercher une salle…" (input)="setSearch($event)" /></label>
+</section>
+@if (loading()) { <div class="room-grid"><div class="room-skeleton"></div><div class="room-skeleton"></div><div class="room-skeleton"></div></div> }
+@else if (!filtered().length) { <section class="panel table-empty"><strong>{{ rooms().length ? 'Aucune salle correspondante' : 'Aucune salle enregistrée' }}</strong><p>{{ rooms().length ? 'Essayez un autre nom.' : 'Ajoutez une salle pour commencer.' }}</p></section> }
+@else {
+  <section class="room-grid">
+    @for (room of filtered(); track room.id) {
+      <article class="room-card">
+        <div class="room-card-top"><div class="room-emblem">▣</div><div class="room-actions"><button class="button-icon" type="button" title="Détails" (click)="selected.set(room)">↗</button><button class="button-icon" type="button" title="Modifier" (click)="openEdit(room)">✎</button><button class="button-icon danger" type="button" title="Supprimer" (click)="delete(room)">×</button></div></div>
+        <div class="room-heading"><div><small>SALLE #{{ room.id }}</small><h3>{{ room.name }}</h3></div><span class="room-live"><i></i> CONFIGURÉE</span></div>
+        <div class="room-stats"><div><span>RANGÉES</span><strong>{{ room.numberOfRows }}</strong></div><div><span>SIÈGES / RANGÉE</span><strong>{{ room.seatsPerRow }}</strong></div></div>
+        <div class="capacity-row"><div><span>CAPACITÉ TOTALE</span><strong>{{ room.capacity }} <small>places</small></strong></div><div class="seat-dots" aria-hidden="true">@for (dot of [1,2,3,4,5,6,7,8,9,10]; track dot) { <i></i> }</div></div>
+        <button class="room-details-link" type="button" (click)="selected.set(room)">Voir les détails <span>→</span></button>
+      </article>
+    }
+  </section>
+}
+@if (editorOpen()) {
+  <div class="modal-backdrop" (click)="closeEditor()"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="room-form-title" (click)="$event.stopPropagation()">
+    <div class="modal-header"><div><h3 id="room-form-title">{{ editingId() === null ? 'Ajouter une salle' : 'Modifier la salle' }}</h3><p>Saisissez librement les informations de la salle.</p></div><button class="icon-close" type="button" aria-label="Fermer" (click)="closeEditor()">×</button></div>
+    <form [formGroup]="form" (ngSubmit)="save()"><div class="form-grid">
+      <div class="form-field full"><label for="room-name">Nom de la salle</label><input id="room-name" class="field" type="text" maxlength="80" autocomplete="off" placeholder="Ex. Salle VIP, Salle IMAX" formControlName="name" />@if (form.controls.name.touched && form.controls.name.invalid) { <small class="form-error">Le nom est obligatoire (80 caractères maximum).</small> }</div>
+      <div class="form-field"><label for="room-rows">Nombre de rangées</label><input id="room-rows" class="field" type="number" min="1" max="2147483647" step="1" formControlName="numberOfRows" />@if (form.controls.numberOfRows.touched && form.controls.numberOfRows.invalid) { <small class="form-error">Saisissez un entier strictement positif.</small> }</div>
+      <div class="form-field"><label for="room-seats">Sièges par rangée</label><input id="room-seats" class="field" type="number" min="1" max="2147483647" step="1" formControlName="seatsPerRow" />@if (form.controls.seatsPerRow.touched && form.controls.seatsPerRow.invalid) { <small class="form-error">Saisissez un entier strictement positif.</small> }</div>
+    </div>
+    <div class="capacity-preview"><span>CAPACITÉ TOTALE ESTIMÉE</span><strong>{{ capacity() }} <small>places</small></strong></div>
+    @if (error()) { <div class="alert alert-error form-alert">{{ error() }}</div> }
+    <div class="modal-actions"><button class="button button-secondary" type="button" (click)="closeEditor()">Annuler</button><button class="button button-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer la salle' }}</button></div></form>
+  </section></div>
+}
+@if (selected(); as room) { <div class="modal-backdrop" (click)="selected.set(null)"><section class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()"><div class="modal-header"><div><p class="section-kicker">FICHE SALLE #{{ room.id }}</p><h3>{{ room.name }}</h3><p>Disposition configurée</p></div><button class="icon-close" type="button" aria-label="Fermer" (click)="selected.set(null)">×</button></div><div class="detail-grid"><div class="detail-item"><span>Rangées</span><strong>{{ room.numberOfRows }}</strong></div><div class="detail-item"><span>Sièges par rangée</span><strong>{{ room.seatsPerRow }}</strong></div><div class="detail-item"><span>Capacité totale</span><strong>{{ room.capacity }} places</strong></div><div class="detail-item"><span>Calcul</span><strong>{{ room.numberOfRows }} × {{ room.seatsPerRow }}</strong></div></div><div class="modal-actions"><button class="button button-secondary" type="button" (click)="selected.set(null)">Fermer</button></div></section></div> }

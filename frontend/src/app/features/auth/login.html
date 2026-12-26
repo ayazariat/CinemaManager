@@ -1,0 +1,23 @@
+<section class="auth-page">
+  <div class="auth-backdrop"><span class="glow glow-one"></span><span class="glow glow-two"></span><span class="film-reel">C</span></div>
+  <div class="auth-card">
+    <a class="auth-brand" routerLink="/login"><span class="brand-mark"><span></span></span><span>CINEMA<strong>MANAGER</strong></span></a>
+    <div class="auth-kicker">ESPACE SÉCURISÉ</div>
+    <h2>{{ registering() ? 'Créer un compte client' : 'Bienvenue au cinéma' }}</h2>
+    <p class="auth-intro">{{ registering() ? 'Inscrivez-vous pour réserver vos places et suivre vos paiements.' : 'Connectez-vous avec votre compte client ou administrateur.' }}</p>
+
+    @if (error()) { <div class="auth-error" role="alert">{{ error() }}</div> }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (registering()) {
+        <div class="auth-field"><label for="auth-name">Nom complet</label><input id="auth-name" formControlName="name" autocomplete="name" placeholder="Votre nom" />@if (form.controls.name.touched && form.controls.name.invalid) { <small>Le nom est obligatoire.</small> }</div>
+      }
+      <div class="auth-field"><label for="auth-email">Adresse e-mail</label><input id="auth-email" type="email" formControlName="email" autocomplete="email" placeholder="vous@exemple.tn" />@if (form.controls.email.touched && form.controls.email.invalid) { <small>Saisissez une adresse valide.</small> }</div>
+      <div class="auth-field"><label for="auth-password">Mot de passe</label><input id="auth-password" type="password" formControlName="password" [attr.autocomplete]="registering() ? 'new-password' : 'current-password'" placeholder="{{ registering() ? '10 caractères minimum' : 'Votre mot de passe' }}" />@if (form.controls.password.touched && form.controls.password.invalid) { <small>{{ registering() ? '10 caractères minimum.' : 'Le mot de passe est obligatoire.' }}</small> }</div>
+      <button class="auth-submit" type="submit" [disabled]="busy()">{{ busy() ? 'Veuillez patienter…' : (registering() ? 'Créer mon compte' : 'Se connecter') }}<span>→</span></button>
+    </form>
+
+    <div class="auth-switch">{{ registering() ? 'Vous avez déjà un compte ?' : 'Vous êtes nouveau client ?' }} <button type="button" (click)="toggleMode()">{{ registering() ? 'Se connecter' : 'Créer un compte' }}</button></div>
+    <div class="auth-security"><span>●</span> Accès protégé · jeton expirant après 8 heures</div>
+  </div>
+</section>

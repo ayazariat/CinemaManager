@@ -1,0 +1,117 @@
+@if (error()) {
+  <div class="alert alert-error">
+    <span>!</span><span>{{ error() }}</span
+    ><a class="button button-secondary" routerLink="/films">Retour au catalogue</a>
+  </div>
+}
+@if (loading()) {
+  <div class="loading-state">Chargement du film…</div>
+}
+@if (movie(); as film) {
+  <section class="detail-hero">
+    <div class="poster-frame detail-poster">
+      <img
+        [src]="poster(film.posterUrl, film.trailerUrl)"
+        [alt]="'Affiche de ' + film.title"
+        (error)="broken($event)"
+      />
+    </div>
+    <div class="detail-main">
+      <p class="section-kicker">FICHE FILM</p>
+      <h2>{{ film.title }}</h2>
+      <p class="detail-director">
+        Réalisateur : <strong>{{ film.director }}</strong>
+      </p>
+      <div class="detail-tags">
+        <span class="chip">{{ film.genre }}</span>
+        <span class="chip">{{ film.duration }} min</span>
+        <span class="chip">{{ film.ageRating }}</span>
+        <span class="chip">Sortie : {{ film.releaseDate | date: 'dd/MM/yyyy' }}</span>
+      </div>
+      <p class="synopsis">
+        {{ film.description || 'Aucune description disponible pour ce film.' }}
+      </p>
+      <div class="detail-actions">
+        @if (hasFutureSessions()) {
+          <a class="button button-primary" [routerLink]="['/reserver', film.id]"
+            >Réserver maintenant</a
+          >
+        } @else {
+          <span class="chip chip-muted">Aucune séance programmée pour le moment</span>
+        }
+        <a class="button button-secondary" routerLink="/films">← Retour au catalogue</a>
+      </div>
+    </div>
+  </section>
+  @if (trailer(); as video) {
+    @if (video.kind !== 'none') {
+      <section class="panel trailer-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="section-kicker">BANDE-ANNONCE</p>
+            <h3>Voir le film en avant-première</h3>
+          </div>
+        </div>
+        @if (video.kind === 'youtube') {
+          <div class="trailer-frame">
+            <iframe
+              [src]="sanitizedTrailer()"
+              title="Bande-annonce de {{ film.title }}"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+              loading="lazy"
+            ></iframe>
+          </div>
+        } @else {
+          <div class="trailer-frame">
+            <video [src]="sanitizedTrailer()" controls preload="metadata"></video>
+          </div>
+        }
+      </section>
+    }
+  }
+  <section class="panel sessions-panel">
+    <div class="panel-heading">
+      <div>
+        <p class="section-kicker">PROGRAMMATION</p>
+        <h3>Séances de ce film</h3>
+      </div>
+      <span class="result-count"
+        >{{ sessions().length }} séance{{ sessions().length === 1 ? '' : 's' }}</span
+      >
+    </div>
+    @if (sessions().length === 0) {
+      <div class="table-empty">
+        <strong>Aucune séance</strong>
+        <p>Ce film n'est pas encore à l'affiche.</p>
+      </div>
+    } @else {
+      <div class="session-list">
+        @for (session of sessions(); track session.id) {
+          <div class="session-row" [class.past]="isPast(session.dateTime)">
+            <div class="date-tile">
+              <strong>{{ session.dateTime | date: 'dd' }}</strong><span>{{
+                session.dateTime | date: 'MMM'
+              }}</span>
+            </div>
+            <div class="schedule-copy">
+              <strong>{{ session.dateTime | date: 'EEEE dd MMMM yyyy · HH:mm' }}</strong><span
+                >{{ session.room.name }} · {{ session.format }}</span
+              >
+            </div>
+            @if (!isPast(session.dateTime)) {
+              <a
+                class="button button-primary"
+                [routerLink]="['/reserver', movie()!.id]"
+                [queryParams]="{ seance: session.id }"
+                >Choisir les sièges</a
+              >
+            } @else {
+              <span class="chip chip-muted">Terminée</span>
+            }
+          </div>
+        }
+      </div>
+    }
+  </section>
+}

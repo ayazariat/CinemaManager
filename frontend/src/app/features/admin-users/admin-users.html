@@ -1,0 +1,239 @@
+<section class="page-title-row">
+  <div>
+    <h2>Gestion des utilisateurs</h2>
+    <p>Comptes clients et administrateurs, rôles et activation.</p>
+  </div>
+  <button class="button button-primary" type="button" (click)="openCreate()">
+    <span>＋</span> Ajouter un utilisateur
+  </button>
+</section>
+@if (success()) {
+  <div class="alert alert-success">
+    ✓ <span>{{ success() }}</span>
+  </div>
+}
+@if (error()) {
+  <div class="alert alert-error">
+    ! <span>{{ error() }}</span>
+  </div>
+}
+<section class="panel user-panel">
+  <div class="table-toolbar">
+    <label class="search-box"
+      ><span>⌕</span
+      ><input
+        class="field"
+        type="search"
+        placeholder="Rechercher un nom ou une adresse…"
+        (input)="setSearch($event)"
+    /></label>
+    <select class="select-field" [value]="role()" (change)="setRole($event)">
+      <option value="">Tous les rôles</option>
+      <option value="ADMIN">Administrateurs</option>
+      <option value="CLIENT">Clients</option>
+    </select>
+    <button class="button button-quiet" type="button" (click)="load()">
+      <span>↻</span> Actualiser
+    </button>
+    <span class="result-count"
+      >{{ filtered().length }} compte{{ filtered().length === 1 ? '' : 's' }}</span
+    >
+  </div>
+  @if (loading()) {
+    <div class="loading-state">Chargement des comptes…</div>
+  } @else if (filtered().length === 0) {
+    <div class="table-empty">
+      <strong>Aucun compte</strong>
+      <p>Ajustez la recherche ou créez un compte.</p>
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>UTILISATEUR</th>
+            <th>RÔLE</th>
+            <th>STATUT</th>
+            <th>INSCRIT LE</th>
+            <th>RÉSERVATIONS</th>
+            <th><span class="visually-hidden">ACTIONS</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of filtered(); track user.id) {
+            <tr>
+              <td>
+                <div class="primary-cell">
+                  <span class="avatar-cell">{{ user.name.slice(0, 2).toUpperCase() }}</span>
+                  <div>
+                    <strong>{{ user.name }}</strong
+                    ><small>{{ user.email }}</small>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <span class="chip" [class.chip-admin]="user.role === 'ADMIN'">{{
+                  roleLabel(user.role)
+                }}</span>
+              </td>
+              <td>
+                <span
+                  class="status-pill"
+                  [class]="'status-pill ' + (user.enabled ? 'status-confirmee' : 'status-expiree')"
+                  >{{ user.enabled ? 'Actif' : 'Désactivé' }}</span
+                >
+              </td>
+              <td>{{ user.createdAt | date: 'dd/MM/yyyy' }}</td>
+              <td>{{ user.reservations }}</td>
+              <td>
+                <div class="row-actions">
+                  <button
+                    class="button-icon"
+                    type="button"
+                    title="Modifier"
+                    (click)="openEdit(user)"
+                  >
+                    ✎
+                  </button>
+                  <button
+                    class="button-icon danger"
+                    type="button"
+                    title="Supprimer"
+                    [disabled]="user.email === auth.user()?.email"
+                    (click)="askDelete(user)"
+                  >
+                    ×
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+@if (editorOpen()) {
+  <div class="modal-backdrop" (click)="closeEditor()">
+    <section class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h3>{{ editingId() === null ? 'Ajouter un utilisateur' : 'Modifier le compte' }}</h3>
+          <p>
+            {{
+              editingId() === null
+                ? 'Le mot de passe initial est obligatoire.'
+                : 'Laissez le mot de passe vide pour le conserver.'
+            }}
+          </p>
+        </div>
+        <button class="icon-close" type="button" aria-label="Fermer" (click)="closeEditor()">
+          ×
+        </button>
+      </div>
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <div class="form-grid">
+          <div class="form-field full">
+            <label for="user-name">Nom complet</label
+            ><input
+              id="user-name"
+              class="field"
+              formControlName="name"
+              placeholder="Ex. Amira Ben Salem"
+            />
+            @if (form.controls.name.touched && form.controls.name.invalid) {
+              <small class="form-error">Le nom est obligatoire.</small>
+            }
+          </div>
+          <div class="form-field full">
+            <label for="user-email">Adresse e-mail</label
+            ><input
+              id="user-email"
+              class="field"
+              type="email"
+              formControlName="email"
+              placeholder="vous@exemple.tn"
+            />
+            @if (form.controls.email.touched && form.controls.email.invalid) {
+              <small class="form-error">Saisissez une adresse e-mail valide.</small>
+            }
+          </div>
+          <div class="form-field full">
+            <label for="user-password"
+              >Mot de passe {{ editingId() === null ? '' : '(optionnel)' }}</label
+            ><input
+              id="user-password"
+              class="field"
+              type="password"
+              formControlName="password"
+              placeholder="{{
+                editingId() === null ? '10 caractères minimum' : 'Laisser vide pour conserver'
+              }}"
+              autocomplete="new-password"
+            />
+            @if (form.controls.password.touched && form.controls.password.invalid) {
+              <small class="form-error">10 caractères minimum.</small>
+            }
+          </div>
+          <div class="form-field">
+            <label for="user-role">Rôle</label
+            ><select id="user-role" class="select-field full-select" formControlName="role">
+              <option value="CLIENT">Client</option>
+              <option value="ADMIN">Administrateur</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="toggle-line"
+              ><input type="checkbox" formControlName="enabled" /><span>Compte actif</span></label
+            >
+          </div>
+        </div>
+        @if (error()) {
+          <div class="alert alert-error form-alert">{{ error() }}</div>
+        }
+        <div class="modal-actions">
+          <button class="button button-secondary" type="button" (click)="closeEditor()">
+            Annuler</button
+          ><button class="button button-primary" type="submit" [disabled]="saving()">
+            {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+@if (deleting(); as user) {
+  <div class="modal-backdrop" (click)="closeDelete()">
+    <section
+      class="modal-card confirm-card"
+      role="dialog"
+      aria-modal="true"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <h3>Supprimer ce compte ?</h3>
+          <p>
+            « {{ user.name }} » ({{ user.email }}) perdra l'accès à l'application. Cette action est
+            définitive.
+          </p>
+        </div>
+        <button class="icon-close" type="button" aria-label="Fermer" (click)="closeDelete()">
+          ×
+        </button>
+      </div>
+      <div class="modal-actions">
+        <button class="button button-secondary" type="button" (click)="closeDelete()">
+          Annuler</button
+        ><button
+          class="button button-danger"
+          type="button"
+          [disabled]="saving()"
+          (click)="confirmDelete()"
+        >
+          {{ saving() ? 'Suppression…' : 'Supprimer définitivement' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

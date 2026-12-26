@@ -1,0 +1,36 @@
+:host {
+  display: block;
+}
+.avatar-cell {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 9px;
+  background: #e5091425;
+  color: #ff6b72;
+  font-size: 10px;
+  font-weight: 800;
+}
+.chip-admin {
+  border-color: #7a4d28;
+  background: #33261733;
+  color: #e9b06f;
+}
+.toggle-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #d4d2d4;
+  font-size: 11px;
+  cursor: pointer;
+}
+.toggle-line input {
+  width: 16px;
+  height: 16px;
+  accent-color: #e50914;
+}
+.confirm-card .modal-header p {
+  max-width: 420px;
+}

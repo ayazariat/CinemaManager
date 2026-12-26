@@ -1,0 +1,309 @@
+@if (error()) {
+  <div class="alert alert-error">{{ error() }}</div>
+}
+
+@if (loading()) {
+  <section class="home-hero home-hero--skeleton">
+    <div class="hero-skeleton-copy">
+      <div class="sk sk-line sk-kicker"></div>
+      <div class="sk sk-line sk-title"></div>
+      <div class="sk sk-line sk-text"></div>
+      <div class="sk sk-line sk-text short"></div>
+      <div class="sk sk-btns"><span class="sk sk-chip"></span><span class="sk sk-chip"></span></div>
+    </div>
+    <div class="hero-skeleton-posters">
+      @for (i of [1, 2, 3]; track i) {
+        <div class="sk sk-poster"></div>
+      }
+    </div>
+  </section>
+} @else {
+  <!-- ================= HERO — BANDE-ANNONCE À L'AFFICHE ================= -->
+  @if (featuredTrailerMovie(); as film) {
+    <section class="home-hero">
+      <div class="hero-backdrop" aria-hidden="true">
+        <img [src]="featuredPoster()" [alt]="" (error)="broken($event)" />
+        <div class="hero-shade"></div>
+      </div>
+      <div class="hero-content">
+        <span class="badge-live">● BANDE-ANNONCE À L'AFFICHE</span>
+        <h1>{{ film.title }}</h1>
+        <p class="hero-meta">
+          <span class="chip chip-red">{{ film.genre }}</span>
+          <span class="chip">{{ film.duration }} min</span>
+          <span class="chip">{{ film.releaseDate | date: 'yyyy' }}</span>
+        </p>
+        @if (film.description) {
+          <p class="hero-desc">{{ film.description }}</p>
+        }
+        <div class="hero-actions">
+          <button type="button" class="button button-primary button-lg" (click)="openTrailer()">
+            ▶ Regarder la bande-annonce
+          </button>
+          <a class="button button-ghost button-lg" [routerLink]="['/films', film.id]"
+            >Voir la fiche du film</a
+          >
+        </div>
+      </div>
+    </section>
+  } @else {
+    <section class="home-hero home-hero--empty">
+      <div class="hero-content">
+        <span class="badge-live">● CINEMAMANAGER</span>
+        <h1>Bienvenue au cinéma</h1>
+        <p class="hero-desc">Le programme complet arrive très bientôt.</p>
+        <div class="hero-actions">
+          <a class="button button-primary button-lg" routerLink="/films/catalogue"
+            >Explorer le catalogue</a
+          >
+        </div>
+      </div>
+    </section>
+  }
+
+  <!-- ================= À L'AFFICHE ================= -->
+  <section class="client-block reveal">
+    <header class="block-heading">
+      <div>
+        <p class="section-kicker">À L'AFFICHE</p>
+        <h2>Le cinéma, séance après séance.</h2>
+        <p class="subtle">
+          Choisissez un film, une séance et vos sièges. Le tarif est calculé automatiquement, le
+          paiement reste une simulation pédagogique.
+        </p>
+      </div>
+      <a class="button button-secondary" routerLink="/films">Voir les films</a>
+    </header>
+    <div class="poster-grid home-grid">
+      @for (movie of playing(); track movie.id) {
+        <a class="movie-card" [routerLink]="['/films', movie.id]">
+          <div class="movie-frame">
+            <img
+              [src]="poster(movie.posterUrl, movie.trailerUrl)"
+              [alt]="'Affiche de ' + movie.title"
+              (error)="broken($event)"
+              loading="lazy"
+            />
+            <div class="movie-overlay"><span class="overlay-action">Découvrir →</span></div>
+          </div>
+          <div class="movie-info">
+            <strong>{{ movie.title }}</strong>
+            <span>{{ movie.genre }} · {{ movie.duration }} min</span>
+          </div>
+        </a>
+      } @empty {
+        <div class="table-empty">
+          <strong>Aucun film à l'affiche</strong>
+          <p>Le programme sera affiché dès qu'une séance sera programmée.</p>
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- ================= PROGRAMME ================= -->
+  <section class="client-block reveal">
+    <header class="panel-heading">
+      <div>
+        <p class="section-kicker">PROGRAMME</p>
+        <h3>Films à l'affiche</h3>
+      </div>
+      <a class="text-link" routerLink="/films/catalogue">Tout le catalogue →</a>
+    </header>
+    <div class="poster-row">
+      @for (movie of playing(); track movie.id) {
+        <a class="poster-card poster-animated" [routerLink]="['/films', movie.id]">
+          <div class="poster-frame">
+            <img
+              [src]="poster(movie.posterUrl, movie.trailerUrl)"
+              [alt]="movie.title"
+              (error)="broken($event)"
+              loading="lazy"
+            />
+          </div>
+          <strong>{{ movie.title }}</strong>
+          <span>{{ movie.genre }} · {{ movie.duration }} min</span>
+        </a>
+      } @empty {
+        <p class="subtle">Aucun film à l'affiche pour le moment.</p>
+      }
+    </div>
+  </section>
+
+  <!-- ================= SALLE — PROCHAINES SÉANCES ================= -->
+  <section class="client-block reveal">
+    <header class="block-heading">
+      <div>
+        <p class="section-kicker">SALLE</p>
+        <h3>Prochaines séances</h3>
+      </div>
+    </header>
+    @if (nextShows().length) {
+      <div class="showcase-grid">
+        @for (session of nextShows(); track session.id) {
+          <article class="show-card">
+            <div class="date-tile">
+              <strong>{{ session.dateTime | date: 'dd' }}</strong
+              ><span>{{ session.dateTime | date: 'MMM' }}</span>
+            </div>
+            <div class="show-copy">
+              <strong>{{ session.movie.title }}</strong>
+              <span>{{ session.dateTime | date: 'HH:mm' }} · {{ session.room.name }}</span>
+              <span class="chip">{{ session.format }}</span>
+            </div>
+            <a
+              class="button button-primary"
+              [routerLink]="['/reserver', session.movie.id]"
+              [queryParams]="{ seance: session.id }"
+              >Réserver</a
+            >
+          </article>
+        }
+      </div>
+    } @else {
+      <div class="table-empty">
+        <strong>Aucune séance programmée</strong>
+        <p>Consultez les films disponibles pour planifier votre prochaine sortie.</p>
+        <a class="button button-secondary" routerLink="/films">Consulter les films</a>
+      </div>
+    }
+  </section>
+
+  <!-- ================= LE LIEU ================= -->
+  <section class="venue-band reveal">
+    <div class="venue-media">
+      <img
+        class="venue-photo"
+        src="cinema-hall.jpg"
+        alt="Salle de cinéma avec fauteuils rouges et écran illuminé"
+        loading="lazy"
+      />
+      <div class="venue-media-shade" aria-hidden="true"></div>
+      <div class="venue-media-caption" aria-hidden="true">
+        <span class="venue-caption-chip">★ Dernière rangée · VIP</span>
+      </div>
+      <div class="venue-screen-glow" aria-hidden="true"></div>
+    </div>
+    <div class="venue-copy">
+      <p class="section-kicker">LE LIEU</p>
+      <h3>Une expérience cinéma à découvrir</h3>
+      <p class="venue-intro">
+        Une salle pensée pour les projections VF, VO et 3D. Les sièges de la dernière rangée sont
+        VIP. Les tarifs enfant, étudiant, adulte et senior, ainsi que les suppléments, sont
+        appliqués par le serveur.
+      </p>
+      <div class="venue-formats">
+        <div class="venue-format">
+          <strong>VF</strong>
+          <span>Version française</span>
+        </div>
+        <div class="venue-format">
+          <strong>VO</strong>
+          <span>Version originale</span>
+        </div>
+        <div class="venue-format venue-format--3d">
+          <strong>3D</strong>
+          <span>Relief immersif</span>
+        </div>
+        <div class="venue-format venue-format--vip">
+          <strong>★ VIP</strong>
+          <span>Dernière rangée</span>
+        </div>
+      </div>
+      <p class="venue-vip-note">
+        <span aria-hidden="true">★</span> Les sièges de la dernière rangée bénéficient d'un
+        confort premium — un supplément VIP peut s'appliquer, calculé par le serveur.
+      </p>
+      <a class="button button-primary" routerLink="/films">Réserver une place</a>
+    </div>
+  </section>
+
+  <!-- ================= NOUVEAUTÉS ================= -->
+  @if (recent().length) {
+    <section class="client-block reveal">
+      <header class="panel-heading">
+        <div>
+          <p class="section-kicker">NOUVEAUTÉS</p>
+          <h3>Récemment ajoutés</h3>
+        </div>
+      </header>
+      <div class="poster-row">
+        @for (movie of recent(); track movie.id) {
+          <a class="poster-card poster-animated" [routerLink]="['/films', movie.id]">
+            @if (movie.id === recent()[0].id) {
+              <span class="badge-new">NOUVEAU</span>
+            }
+            <div class="poster-frame">
+              <img
+                [src]="poster(movie.posterUrl, movie.trailerUrl)"
+                [alt]="movie.title"
+                (error)="broken($event)"
+                loading="lazy"
+              />
+            </div>
+            <strong>{{ movie.title }}</strong>
+            <span>{{ movie.genre }} · {{ movie.duration }} min</span>
+          </a>
+        }
+      </div>
+    </section>
+  }
+
+  @if (upcoming().length) {
+    <section class="client-block reveal">
+      <header class="panel-heading">
+        <div>
+          <p class="section-kicker">BIENTÔT</p>
+          <h3>Prochaines sorties</h3>
+        </div>
+      </header>
+      <div class="poster-row">
+        @for (movie of upcoming(); track movie.id) {
+          <a class="poster-card poster-animated" [routerLink]="['/films', movie.id]">
+            <div class="poster-frame">
+              <img
+                [src]="poster(movie.posterUrl, movie.trailerUrl)"
+                [alt]="movie.title"
+                (error)="broken($event)"
+                loading="lazy"
+              />
+            </div>
+            <strong>{{ movie.title }}</strong>
+            <span>Sortie {{ movie.releaseDate | date: 'dd/MM/yyyy' }}</span>
+          </a>
+        }
+      </div>
+    </section>
+  }
+
+  <!-- ================= MODAL BANDE-ANNONCE ================= -->
+  @if (trailerOpen()) {
+    <div class="trailer-modal" (click)="closeTrailer($event)">
+      <div class="trailer-modal-card" (click)="$event.stopPropagation()">
+        <header>
+          <div>
+            <p class="section-kicker">BANDE-ANNONCE</p>
+            <strong>{{ featuredTrailerMovie()?.title }}</strong>
+          </div>
+          <button class="icon-close" type="button" (click)="closeTrailer()" aria-label="Fermer">
+            ✕
+          </button>
+        </header>
+        <div class="trailer-frame">
+          <iframe
+            [src]="sanitizedTrailerUrl()"
+            [title]="'Bande-annonce de ' + featuredTrailerMovie()?.title"
+            allow="
+              accelerometer;
+              autoplay;
+              clipboard-write;
+              encrypted-media;
+              gyroscope;
+              picture-in-picture;
+            "
+            allowfullscreen
+          ></iframe>
+        </div>
+      </div>
+    </div>
+  }
+}
